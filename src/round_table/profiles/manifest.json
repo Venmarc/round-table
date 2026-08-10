@@ -1,0 +1,22 @@
+{
+  "detail-hawk": {
+    "phase": "extract",
+    "prompt": "detail-hawk.md",
+    "output_schema": "requirements"
+  },
+  "consistency-auditor": {
+    "phase": "review",
+    "prompt": "consistency-auditor.md",
+    "output_schema": "findings"
+  },
+  "edge-case-devil": {
+    "phase": "review",
+    "prompt": "edge-case-devil.md",
+    "output_schema": "findings"
+  },
+  "synthesizer": {
+    "phase": "synthesize",
+    "prompt": "synthesizer.md",
+    "output_schema": "synthesis"
+  }
+}

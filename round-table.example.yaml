@@ -2,24 +2,24 @@ protocol_version: "1.0"
 adapter:
   type: openai-compatible
   settings:
-    base_url_env: ROUND_TABLE_BASE_URL
+    base_url: https://provider.example/v1
     api_key_env: ROUND_TABLE_API_KEY
 profiles:
   extractor:
-    prompt: prompts/extractor.md
+    prompt: detail-hawk
     model: replace-with-your-model
     required: true
     generation:
       temperature: 0
   reviewers:
-    - prompt: prompts/reviewers/consistency-auditor.md
+    - prompt: consistency-auditor
       model: replace-with-your-model
       required: false
-    - prompt: prompts/reviewers/edge-case-devil.md
+    - prompt: edge-case-devil
       model: replace-with-your-model
       required: false
   synthesizer:
-    prompt: prompts/synthesizer.md
+    prompt: synthesizer
     model: replace-with-your-model
     required: false
 execution:
