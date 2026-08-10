@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://round-table.dev/schemas/requirements/1.0",
+  "type": "object",
+  "required": ["protocol_version", "request_id", "requirements"],
+  "properties": {
+    "protocol_version": {"const": "1.0"},
+    "request_id": {"type": "string", "pattern": "^RUN-[A-Za-z0-9][A-Za-z0-9._-]*$"},
+    "requirements": {"type": "array", "items": {"$ref": "#/$defs/requirement"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "requirement": {
+      "type": "object",
+      "required": ["id", "statement", "type", "provenance", "ambiguity", "conflicts_with"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^REQ-[0-9]{3,}$"},
+        "statement": {"type": "string", "minLength": 1},
+        "type": {"enum": ["behavior", "constraint", "acceptance_criterion", "quality", "other"]},
+        "provenance": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/provenance"}},
+        "ambiguity": {"type": ["string", "null"], "minLength": 1},
+        "conflicts_with": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^REQ-[0-9]{3,}$"},
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["source_id", "quote"],
+      "properties": {
+        "source_id": {"type": "string", "pattern": "^SRC-[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "quote": {"type": "string", "minLength": 1},
+        "location": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    }
+  }
+}
