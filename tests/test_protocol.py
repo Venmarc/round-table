@@ -63,3 +63,73 @@ def test_requirement_ids_use_canonical_format() -> None:
 
     with pytest.raises(ProtocolValidationError, match="REQ-"):
         validate_artifact("requirements", invalid)
+
+
+FINDINGS = {
+    "protocol_version": "1.0",
+    "request_id": "RUN-001",
+    "profile": "consistency-auditor",
+    "findings": [
+        {
+            "id": "FND-001",
+            "type": "observed",
+            "severity": "high",
+            "confidence": "high",
+            "claim": "The plan omits rollback steps.",
+            "evidence": [
+                {
+                    "source_id": "SRC-002",
+                    "quote": "Deploy the change after tests pass.",
+                }
+            ],
+            "source_profile": "consistency-auditor",
+            "requirement_ids": ["REQ-001"],
+            "recommendation": "Add explicit rollback and recovery steps.",
+        }
+    ],
+}
+
+RESULT = {
+    "protocol_version": "1.0",
+    "request_id": "RUN-001",
+    "status": "changes_requested",
+    "complete": False,
+    "findings": FINDINGS["findings"],
+    "role_failures": [
+        {
+            "profile": "edge-case-devil",
+            "kind": "timeout",
+            "message": "The reviewer exceeded 120 seconds.",
+            "required": False,
+        }
+    ],
+    "omitted_sources": [],
+}
+
+
+def test_validates_findings_and_partial_result() -> None:
+    validate_artifact("findings", FINDINGS)
+    validate_artifact("result", RESULT)
+
+
+def test_speculative_finding_may_have_no_requirement_id() -> None:
+    speculative = {
+        **FINDINGS["findings"][0],
+        "type": "speculative",
+        "requirement_ids": [],
+    }
+    validate_artifact("findings", {**FINDINGS, "findings": [speculative]})
+
+
+def test_observed_finding_requires_evidence() -> None:
+    invalid_finding = {**FINDINGS["findings"][0], "evidence": []}
+
+    with pytest.raises(ProtocolValidationError, match="non-empty"):
+        validate_artifact("findings", {**FINDINGS, "findings": [invalid_finding]})
+
+
+def test_complete_result_cannot_contain_role_failures() -> None:
+    invalid = {**RESULT, "complete": True}
+
+    with pytest.raises(ProtocolValidationError, match="role_failures"):
+        validate_artifact("result", invalid)

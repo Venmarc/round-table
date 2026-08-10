@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://round-table.dev/schemas/result/1.0",
+  "type": "object",
+  "required": ["protocol_version", "request_id", "status", "complete", "findings", "role_failures", "omitted_sources"],
+  "properties": {
+    "protocol_version": {"const": "1.0"},
+    "request_id": {"type": "string", "pattern": "^RUN-[A-Za-z0-9][A-Za-z0-9._-]*$"},
+    "status": {"enum": ["approved", "changes_requested", "insufficient_context", "failed"]},
+    "complete": {"type": "boolean"},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "role_failures": {"type": "array", "items": {"$ref": "#/$defs/role_failure"}},
+    "omitted_sources": {"type": "array", "items": {"$ref": "#/$defs/omitted_source"}}
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {"properties": {"complete": {"const": true}}},
+      "then": {"properties": {"role_failures": {"maxItems": 0}, "omitted_sources": {"maxItems": 0}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "insufficient_context"}}},
+      "then": {"properties": {"findings": {"contains": {"properties": {"type": {"const": "missing_evidence"}}}}}}
+    }
+  ],
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["id", "type", "severity", "confidence", "claim", "evidence", "source_profile", "requirement_ids", "recommendation"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^FND-[0-9]{3,}$"},
+        "type": {"enum": ["observed", "missing_evidence", "speculative"]},
+        "severity": {"enum": ["low", "medium", "high", "blocker"]},
+        "confidence": {"enum": ["low", "medium", "high"]},
+        "claim": {"type": "string", "minLength": 1},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+        "source_profile": {"type": "string", "minLength": 1},
+        "requirement_ids": {"type": "array", "items": {"type": "string", "pattern": "^REQ-[0-9]{3,}$"}, "uniqueItems": true},
+        "recommendation": {"type": ["string", "null"], "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["source_id", "quote"],
+      "properties": {
+        "source_id": {"type": "string", "pattern": "^SRC-[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "quote": {"type": "string", "minLength": 1},
+        "location": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "role_failure": {
+      "type": "object",
+      "required": ["profile", "kind", "message", "required"],
+      "properties": {
+        "profile": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["timeout", "provider_error", "invalid_output", "configuration_error"]},
+        "message": {"type": "string", "minLength": 1},
+        "required": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "omitted_source": {
+      "type": "object",
+      "required": ["source_id", "reason"],
+      "properties": {
+        "source_id": {"type": "string", "pattern": "^SRC-[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    }
+  }
+}
