@@ -39,6 +39,10 @@ python -m venv .venv
 See `docs/superpowers/specs/2026-08-10-round-table-design.md` for the approved
 design and `docs/roadmap.md` for milestone boundaries.
 
+The example configuration can be loaded and validated now. Its profile paths
+refer to files planned for the next milestone; profile execution is not yet
+implemented.
+
 ## License
 
 MIT

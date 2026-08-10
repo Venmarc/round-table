@@ -1,0 +1,34 @@
+protocol_version: "1.0"
+adapter:
+  type: openai-compatible
+  settings:
+    base_url_env: ROUND_TABLE_BASE_URL
+    api_key_env: ROUND_TABLE_API_KEY
+profiles:
+  extractor:
+    prompt: prompts/extractor.md
+    model: replace-with-your-model
+    required: true
+    generation:
+      temperature: 0
+  reviewers:
+    - prompt: prompts/reviewers/consistency-auditor.md
+      model: replace-with-your-model
+      required: false
+    - prompt: prompts/reviewers/edge-case-devil.md
+      model: replace-with-your-model
+      required: false
+  synthesizer:
+    prompt: prompts/synthesizer.md
+    model: replace-with-your-model
+    required: false
+execution:
+  timeout_seconds: 120
+  retries: 1
+  concurrency: 3
+  strict: false
+policy:
+  changes_requested_at: high
+output:
+  directory: .round-table/results
+  retain_json: false

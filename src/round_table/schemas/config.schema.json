@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://round-table.dev/schemas/config/1.0",
+  "type": "object",
+  "required": [
+    "protocol_version",
+    "adapter",
+    "profiles",
+    "execution",
+    "policy",
+    "output"
+  ],
+  "properties": {
+    "protocol_version": {"const": "1.0"},
+    "adapter": {
+      "type": "object",
+      "required": ["type", "settings"],
+      "properties": {
+        "type": {"type": "string", "minLength": 1},
+        "settings": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "profiles": {
+      "type": "object",
+      "required": ["extractor", "reviewers"],
+      "properties": {
+        "extractor": {"$ref": "#/$defs/profile"},
+        "reviewers": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/profile"}
+        },
+        "synthesizer": {
+          "oneOf": [
+            {"$ref": "#/$defs/profile"},
+            {"type": "null"}
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "required": ["timeout_seconds", "retries", "concurrency", "strict"],
+      "properties": {
+        "timeout_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "retries": {"type": "integer", "minimum": 0},
+        "concurrency": {"type": "integer", "minimum": 1},
+        "strict": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "required": ["changes_requested_at"],
+      "properties": {
+        "changes_requested_at": {
+          "enum": ["low", "medium", "high", "blocker"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "required": ["directory", "retain_json"],
+      "properties": {
+        "directory": {"type": "string", "minLength": 1},
+        "retain_json": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "required": ["prompt", "model", "required"],
+      "properties": {
+        "prompt": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "required": {"type": "boolean"},
+        "generation": {"type": "object"}
+      },
+      "additionalProperties": false
+    }
+  }
+}
