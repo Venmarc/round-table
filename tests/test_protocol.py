@@ -50,11 +50,8 @@ def test_validates_request_and_requirements() -> None:
     validate_artifact("requirements", REQUIREMENTS)
 
 
-def test_plan_review_requires_a_plan_source() -> None:
-    invalid = {**REQUEST, "sources": REQUEST["sources"][:1]}
-
-    with pytest.raises(ProtocolValidationError, match="sources"):
-        validate_artifact("request", invalid)
+def test_plan_review_without_a_plan_source_reaches_pipeline() -> None:
+    validate_artifact("request", {**REQUEST, "sources": REQUEST["sources"][:1]})
 
 
 def test_requirement_ids_use_canonical_format() -> None:
@@ -133,3 +130,48 @@ def test_complete_result_cannot_contain_role_failures() -> None:
 
     with pytest.raises(ProtocolValidationError, match="role_failures"):
         validate_artifact("result", invalid)
+
+
+def test_result_observed_finding_requires_evidence() -> None:
+    finding = {**FINDINGS["findings"][0], "evidence": []}
+    invalid = {**RESULT, "findings": [finding]}
+
+    with pytest.raises(ProtocolValidationError, match="non-empty"):
+        validate_artifact("result", invalid)
+
+
+def test_validates_synthesis_artifact() -> None:
+    synthesis = {
+        "protocol_version": "1.0",
+        "request_id": "RUN-001",
+        "summary": "The plan omits a required rollback procedure.",
+        "finding_order": ["FND-001"],
+        "groups": [{"heading": "Release safety", "finding_ids": ["FND-001"]}],
+    }
+
+    validate_artifact("synthesis", synthesis)
+
+
+def test_synthesis_rejects_unknown_fields() -> None:
+    synthesis = {
+        "protocol_version": "1.0",
+        "request_id": "RUN-001",
+        "summary": "Summary",
+        "finding_order": [],
+        "groups": [],
+        "status": "approved",
+    }
+
+    with pytest.raises(ProtocolValidationError, match="status"):
+        validate_artifact("synthesis", synthesis)
+
+
+@pytest.mark.parametrize("intent", ["plan_review", "audit"])
+def test_request_schema_allows_pipeline_to_report_missing_context(intent: str) -> None:
+    request = {
+        **REQUEST,
+        "intent": intent,
+        "sources": REQUEST["sources"][:1],
+    }
+
+    validate_artifact("request", request)

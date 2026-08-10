@@ -31,6 +31,12 @@ packages = ["src/round_table"]
 "src/round_table/schemas/requirements.schema.json" = "round_table/schemas/requirements.schema.json"
 "src/round_table/schemas/findings.schema.json" = "round_table/schemas/findings.schema.json"
 "src/round_table/schemas/result.schema.json" = "round_table/schemas/result.schema.json"
+"src/round_table/schemas/synthesis.schema.json" = "round_table/schemas/synthesis.schema.json"
+"src/round_table/profiles/manifest.json" = "round_table/profiles/manifest.json"
+"src/round_table/profiles/detail-hawk.md" = "round_table/profiles/detail-hawk.md"
+"src/round_table/profiles/consistency-auditor.md" = "round_table/profiles/consistency-auditor.md"
+"src/round_table/profiles/edge-case-devil.md" = "round_table/profiles/edge-case-devil.md"
+"src/round_table/profiles/synthesizer.md" = "round_table/profiles/synthesizer.md"
 
 [tool.pytest.ini_options]
 addopts = "-ra"

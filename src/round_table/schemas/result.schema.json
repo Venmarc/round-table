@@ -38,7 +38,13 @@
         "requirement_ids": {"type": "array", "items": {"type": "string", "pattern": "^REQ-[0-9]{3,}$"}, "uniqueItems": true},
         "recommendation": {"type": ["string", "null"], "minLength": 1}
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "observed"}}},
+          "then": {"properties": {"evidence": {"minItems": 1}}}
+        }
+      ]
     },
     "evidence": {
       "type": "object",

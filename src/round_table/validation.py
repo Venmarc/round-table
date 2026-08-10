@@ -10,6 +10,7 @@ SCHEMA_NAMES = {
     "requirements",
     "findings",
     "result",
+    "synthesis",
 }
 
 

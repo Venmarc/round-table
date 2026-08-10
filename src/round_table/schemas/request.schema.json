@@ -20,16 +20,6 @@
     }
   },
   "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {"properties": {"intent": {"const": "plan_review"}}},
-      "then": {"properties": {"sources": {"contains": {"properties": {"kind": {"const": "plan"}}}}}}
-    },
-    {
-      "if": {"properties": {"intent": {"const": "audit"}}},
-      "then": {"properties": {"sources": {"contains": {"properties": {"kind": {"const": "evidence"}}}}}}
-    }
-  ],
   "$defs": {
     "source": {
       "type": "object",
