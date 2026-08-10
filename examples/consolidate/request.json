@@ -1,0 +1,21 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "RUN-CONSOLIDATE-001",
+  "intent": "consolidate",
+  "instruction": "Consolidate the wedding brief into a coherent set of decisions and open questions.",
+  "sources": [
+    {
+      "id": "SRC-WEDDING-001",
+      "kind": "instruction",
+      "label": "Wedding brief",
+      "content": "The ceremony is outdoors in June. Guests need accessible transport, and the reception should end by 10 PM."
+    },
+    {
+      "id": "SRC-WEDDING-002",
+      "kind": "clarification",
+      "label": "Couple clarification",
+      "content": "The couple prefers family-style dining and wants rain coverage without moving the ceremony indoors."
+    }
+  ],
+  "requested_profiles": ["detail-hawk"]
+}

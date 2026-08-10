@@ -1,0 +1,50 @@
+# Round Table Protocol 1.0
+
+Round Table uses JSON-compatible artifacts for internal interchange. Human-facing
+Markdown rendering is a separate layer planned for a later milestone.
+
+## Versioning
+
+Artifacts declare `protocol_version`. Adding optional fields requires a minor
+version. Removing or renaming fields, or making new fields required, requires a
+major version.
+
+## Ownership
+
+Hosts resolve natural-language references, obtain permission to read sources,
+preserve source content and provenance, and report omitted sources.
+
+The core validates artifacts, enforces phase preconditions, checks semantic
+references, computes deterministic status, and surfaces profile failures.
+
+Profiles return schema-valid artifacts, cite inspected evidence, distinguish
+observed, missing-evidence, and speculative findings, and avoid provider-specific
+fields in protocol artifacts.
+
+## Intent Preconditions
+
+- `consolidate` accepts instructions and clarifications without a plan or
+  evidence source.
+- `plan_review` requires at least one `plan` source.
+- `audit` requires at least one `evidence` source.
+
+## Semantic Invariants
+
+JSON Schema validates individual artifact shapes but does not enforce every
+cross-artifact relationship. The fixed-phase pipeline must enforce these rules:
+
+- IDs are unique within an artifact, including nested source, requirement, and
+  finding IDs.
+- Every source, requirement, and finding reference resolves within the run.
+- Request IDs agree across all artifacts in one run.
+- Each finding's `source_profile` agrees with its producing findings envelope.
+- A required profile failure affects strict-mode status.
+
+## Examples
+
+- [Consolidate request](../examples/consolidate/request.json)
+- [Plan review request](../examples/plan-review/request.json)
+- [Audit request](../examples/audit/request.json)
+- [Canonical requirements](../examples/shared/requirements.json)
+- [Reviewer findings](../examples/shared/findings.json)
+- [Partial final result](../examples/shared/result.json)

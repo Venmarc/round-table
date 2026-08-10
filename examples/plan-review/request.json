@@ -1,0 +1,21 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "RUN-PLAN-001",
+  "intent": "plan_review",
+  "instruction": "Review the implementation plan against the brief and identify missing rollback coverage.",
+  "sources": [
+    {
+      "id": "SRC-PLAN-001",
+      "kind": "instruction",
+      "label": "Implementation brief",
+      "content": "The service must migrate without downtime and must provide a tested rollback path."
+    },
+    {
+      "id": "SRC-PLAN-002",
+      "kind": "plan",
+      "label": "Migration plan",
+      "content": "Deploy the migration, monitor error rates for fifteen minutes, and announce completion."
+    }
+  ],
+  "requested_profiles": ["consistency-auditor", "devil-advocate"]
+}

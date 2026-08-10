@@ -1,0 +1,34 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "RUN-PLAN-001",
+  "profile": "consistency-auditor",
+  "findings": [
+    {
+      "id": "FND-001",
+      "type": "observed",
+      "severity": "high",
+      "confidence": "high",
+      "claim": "The migration plan does not describe a rollback path.",
+      "evidence": [
+        {
+          "source_id": "SRC-PLAN-002",
+          "quote": "Deploy the migration, monitor error rates for fifteen minutes, and announce completion."
+        }
+      ],
+      "source_profile": "consistency-auditor",
+      "requirement_ids": ["REQ-002"],
+      "recommendation": "Add rollback triggers, commands, ownership, and a rehearsal step."
+    },
+    {
+      "id": "FND-002",
+      "type": "speculative",
+      "severity": "medium",
+      "confidence": "medium",
+      "claim": "A prolonged monitoring window may leave operators without a defined escalation path.",
+      "evidence": [],
+      "source_profile": "devil-advocate",
+      "requirement_ids": [],
+      "recommendation": "Define escalation ownership and an explicit stop condition."
+    }
+  ]
+}

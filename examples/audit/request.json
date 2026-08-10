@@ -1,0 +1,27 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "RUN-AUDIT-001",
+  "intent": "audit",
+  "instruction": "Audit the produced package artifacts against the repository packaging standards.",
+  "sources": [
+    {
+      "id": "SRC-AUDIT-001",
+      "kind": "instruction",
+      "label": "Packaging instruction",
+      "content": "The package must expose its version, include schemas in the wheel, and preserve the MIT license."
+    },
+    {
+      "id": "SRC-AUDIT-002",
+      "kind": "standard",
+      "label": "Packaging standard",
+      "content": "Built distributions must contain importable package metadata and all runtime schema resources."
+    },
+    {
+      "id": "SRC-AUDIT-003",
+      "kind": "evidence",
+      "label": "Build evidence",
+      "content": "The foundation build configuration force-includes round_table/schemas and declares an MIT license file."
+    }
+  ],
+  "requested_profiles": ["consistency-auditor"]
+}

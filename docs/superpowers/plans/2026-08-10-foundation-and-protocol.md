@@ -152,7 +152,11 @@ dev = [
 packages = ["src/round_table"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/round_table/schemas" = "round_table/schemas"
+"src/round_table/schemas/config.schema.json" = "round_table/schemas/config.schema.json"
+"src/round_table/schemas/request.schema.json" = "round_table/schemas/request.schema.json"
+"src/round_table/schemas/requirements.schema.json" = "round_table/schemas/requirements.schema.json"
+"src/round_table/schemas/findings.schema.json" = "round_table/schemas/findings.schema.json"
+"src/round_table/schemas/result.schema.json" = "round_table/schemas/result.schema.json"
 
 [tool.pytest.ini_options]
 addopts = "-ra"

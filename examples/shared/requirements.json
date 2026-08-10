@@ -1,0 +1,32 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "RUN-PLAN-001",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "statement": "The migration completes without downtime.",
+      "type": "constraint",
+      "provenance": [
+        {
+          "source_id": "SRC-PLAN-001",
+          "quote": "must migrate without downtime"
+        }
+      ],
+      "ambiguity": null,
+      "conflicts_with": []
+    },
+    {
+      "id": "REQ-002",
+      "statement": "The plan includes a tested rollback path.",
+      "type": "acceptance_criterion",
+      "provenance": [
+        {
+          "source_id": "SRC-PLAN-001",
+          "quote": "must provide a tested rollback path"
+        }
+      ],
+      "ambiguity": null,
+      "conflicts_with": []
+    }
+  ]
+}

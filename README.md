@@ -43,6 +43,14 @@ The example configuration can be loaded and validated now. Its profile paths
 refer to files planned for the next milestone; profile execution is not yet
 implemented.
 
+## Protocol Examples
+
+See the [protocol boundary](docs/protocol.md), the
+[consolidate request](examples/consolidate/request.json),
+[plan review request](examples/plan-review/request.json), and
+[audit request](examples/audit/request.json). Runtime settings are documented in
+[`round-table.example.yaml`](round-table.example.yaml).
+
 ## License
 
 MIT
