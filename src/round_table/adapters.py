@@ -1,8 +1,8 @@
 import json
 import os
-import socket
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping, Protocol
+from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -81,7 +81,7 @@ class OpenAICompatibleAdapter:
                 with urlopen(request, timeout=invocation.timeout_seconds) as response:
                     data = json.loads(response.read().decode("utf-8"))
                 return _response_text(data)
-            except (TimeoutError, socket.timeout) as error:
+            except TimeoutError as error:
                 if attempt == self.retries:
                     raise AdapterTimeoutError("provider request timed out") from error
             except (HTTPError, URLError) as error:

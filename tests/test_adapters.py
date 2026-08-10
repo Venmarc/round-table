@@ -1,5 +1,4 @@
 import json
-import socket
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
@@ -13,7 +12,6 @@ from round_table.adapters import (
     OpenAICompatibleAdapter,
     ProfileInvocation,
 )
-
 
 INVOCATION = ProfileInvocation(
     profile="detail-hawk",
@@ -38,7 +36,9 @@ class FakeResponse:
         return json.dumps(self.value).encode()
 
 
-def test_adapter_sends_chat_completion_and_returns_text(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_adapter_sends_chat_completion_and_returns_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("ROUND_TABLE_API_KEY", "secret")
     captured: dict[str, object] = {}
 
@@ -51,7 +51,10 @@ def test_adapter_sends_chat_completion_and_returns_text(monkeypatch: pytest.Monk
 
     monkeypatch.setattr("round_table.adapters.urlopen", fake_urlopen)
     adapter = OpenAICompatibleAdapter.from_settings(
-        {"base_url": "https://provider.example/v1", "api_key_env": "ROUND_TABLE_API_KEY"},
+        {
+            "base_url": "https://provider.example/v1",
+            "api_key_env": "ROUND_TABLE_API_KEY",
+        },
         retries=0,
     )
 
@@ -84,10 +87,15 @@ def test_adapter_requires_environment_key(monkeypatch: pytest.MonkeyPatch) -> No
         adapter.complete(INVOCATION)
 
 
-@pytest.mark.parametrize("error", [TimeoutError(), socket.timeout()])
-def test_adapter_maps_timeout(error: Exception, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("error", [TimeoutError(), TimeoutError()])
+def test_adapter_maps_timeout(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("KEY", "secret")
-    monkeypatch.setattr("round_table.adapters.urlopen", lambda *args, **kwargs: (_ for _ in ()).throw(error))
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(error),
+    )
     adapter = OpenAICompatibleAdapter.from_settings(
         {"base_url": "https://provider.example", "api_key_env": "KEY"}, retries=0
     )
@@ -96,8 +104,12 @@ def test_adapter_maps_timeout(error: Exception, monkeypatch: pytest.MonkeyPatch)
         adapter.complete(INVOCATION)
 
 
-@pytest.mark.parametrize("error", [HTTPError("url", 500, "error", {}, None), URLError("offline")])
-def test_adapter_retries_provider_errors(error: Exception, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "error", [HTTPError("url", 500, "error", {}, None), URLError("offline")]
+)
+def test_adapter_retries_provider_errors(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("KEY", "secret")
     attempts = 0
 
@@ -118,11 +130,20 @@ def test_adapter_retries_provider_errors(error: Exception, monkeypatch: pytest.M
 
 @pytest.mark.parametrize(
     "value",
-    [{"choices": []}, {"choices": [{"message": {}}]}, {"choices": [{"message": {"content": 1}}]}, {"choices": [{"message": {"content": ""}}]}],
+    [
+        {"choices": []},
+        {"choices": [{"message": {}}]},
+        {"choices": [{"message": {"content": 1}}]},
+        {"choices": [{"message": {"content": ""}}]},
+    ],
 )
-def test_adapter_rejects_invalid_response(value: object, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_adapter_rejects_invalid_response(
+    value: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("KEY", "secret")
-    monkeypatch.setattr("round_table.adapters.urlopen", lambda *args, **kwargs: FakeResponse(value))
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen", lambda *args, **kwargs: FakeResponse(value)
+    )
     adapter = OpenAICompatibleAdapter.from_settings(
         {"base_url": "https://provider.example", "api_key_env": "KEY"}, retries=3
     )
