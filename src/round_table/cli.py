@@ -1,14 +1,28 @@
 import argparse
+import copy
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
-from .adapters import AdapterConfigurationError, OpenAICompatibleAdapter
-from .config import ConfigLoadError, load_config
+from .adapters import (
+    AdapterConfigurationError,
+    OpenAICompatibleAdapter,
+    ProgressEvent,
+)
+from .config import ConfigLoadError, load_config, validate_runtime_config
 from .pipeline import run_review
+from .profiles import ProfileLoadError, load_profile
 from .validation import ProtocolValidationError, validate_artifact
+
+_PLACEHOLDERS = {
+    "replace-with-your-model",
+    "provider.example",
+    "ROUND_TABLE_API_KEY",
+}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -18,18 +32,43 @@ def main(argv: Sequence[str] | None = None) -> int:
     review.add_argument("--config", required=True)
     review.add_argument("--request", required=True)
     args = parser.parse_args(argv)
+    secrets: list[str] = []
     try:
         config = load_config(args.config)
         request = _load_request(args.request)
-        if config["adapter"]["type"] != "openai-compatible":
-            raise ConfigLoadError("unsupported adapter type")
+        _preflight(config, request)
+        api_key_env = config["adapter"]["settings"]["api_key_env"]
+        secrets = [os.environ[api_key_env]]
+
+        def print_progress(event: ProgressEvent) -> None:
+            detail = _safe_text(event.detail, secrets)
+            profile = _safe_text(event.profile, secrets)
+            model = _safe_text(event.model, secrets)
+            print(
+                f"round-table: {event.kind}: {profile} ({model}): {detail}",
+                file=sys.stderr,
+            )
+
         adapter = OpenAICompatibleAdapter.from_settings(
-            config["adapter"]["settings"], retries=config["execution"]["retries"]
+            config["adapter"]["settings"],
+            retries=config["execution"]["retries"],
+            progress=print_progress,
         )
-        outcome = run_review(config, request, adapter)
+        outcome = run_review(config, request, adapter, progress=print_progress)
+        result = _redact_value(outcome.result, secrets)
+        markdown = _safe_artifact(outcome.markdown, secrets)
+        paths = _write_outputs(config, result, markdown)
         if outcome.result["status"] == "failed":
-            raise RuntimeError("review failed")
-        paths = _write_outputs(config, outcome.result, outcome.markdown)
+            for path in paths:
+                print(f"round-table: wrote {path}", file=sys.stderr)
+            for failure in result["role_failures"]:
+                print(
+                    "round-table: "
+                    f"{_safe_text(failure['profile'], secrets)}: "
+                    f"{_safe_text(failure['message'], secrets)}",
+                    file=sys.stderr,
+                )
+            return 2
     except (
         OSError,
         ValueError,
@@ -38,7 +77,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ProtocolValidationError,
         AdapterConfigurationError,
     ) as error:
-        print(f"round-table: {error}", file=sys.stderr)
+        print(f"round-table: {_safe_text(error, secrets)}", file=sys.stderr)
         return 2
     print(paths[0])
     return 0
@@ -50,6 +89,69 @@ def _load_request(path: str) -> dict[str, Any]:
         raise ValueError("Request root must be an object")
     validate_artifact("request", value)
     return value
+
+
+def _preflight(config: dict[str, Any], request: dict[str, Any]) -> None:
+    del request
+    if config["adapter"]["type"] != "openai-compatible":
+        raise ConfigLoadError("unsupported adapter type")
+    validate_runtime_config(config)
+    settings = config["adapter"]["settings"]
+    base_url = settings.get("base_url")
+    api_key_env = settings.get("api_key_env")
+    if not isinstance(base_url, str) or not isinstance(api_key_env, str):
+        raise ConfigLoadError("adapter settings require base_url and api_key_env")
+    parsed = urlparse(base_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ConfigLoadError("adapter base_url must be an HTTP(S) URL")
+    values = [base_url, api_key_env]
+    profiles = [config["profiles"]["extractor"], *config["profiles"]["reviewers"]]
+    synthesizer = config["profiles"].get("synthesizer")
+    if synthesizer:
+        profiles.append(synthesizer)
+    values.extend(str(profile["model"]) for profile in profiles)
+    if any(placeholder in value for placeholder in _PLACEHOLDERS for value in values):
+        raise ConfigLoadError("configuration contains an example placeholder")
+    if not os.environ.get(api_key_env):
+        raise AdapterConfigurationError(
+            f"environment variable {api_key_env} is not set"
+        )
+    expected_phases = ["extract"] + ["review"] * len(config["profiles"]["reviewers"])
+    if synthesizer:
+        expected_phases.append("synthesize")
+    for profile, expected in zip(profiles, expected_phases, strict=True):
+        definition = load_profile(profile["prompt"])
+        if definition.phase != expected:
+            raise ProfileLoadError(
+                f"profile {definition.name!r} cannot run in phase {expected!r}"
+            )
+
+
+def _safe_text(value: object, secrets: list[str]) -> str:
+    text = "".join(
+        " " if character in "\r\n" or ord(character) < 32 else character
+        for character in str(value)
+    )
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "[REDACTED]")
+    return text
+
+
+def _redact_value(value: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
+    result = copy.deepcopy(value)
+    for failure in result.get("role_failures", []):
+        failure["message"] = _safe_text(failure["message"], secrets)
+        for error in failure.get("validation_errors", []):
+            error["message"] = _safe_text(error["message"], secrets)
+    return result
+
+
+def _safe_artifact(markdown: str, secrets: list[str]) -> str:
+    for secret in secrets:
+        if secret:
+            markdown = markdown.replace(secret, "[REDACTED]")
+    return markdown
 
 
 def _write_outputs(
