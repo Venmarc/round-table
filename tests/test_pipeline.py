@@ -1,6 +1,6 @@
 import json
 
-from round_table.adapters import AdapterTimeoutError
+from round_table.adapters import AdapterProviderError, AdapterTimeoutError
 from round_table.pipeline import run_review
 from tests.fakes import ScriptedAdapter
 
@@ -94,6 +94,25 @@ def findings(profile, finding_id="FND-001"):
     }
 
 
+def complete_adapter() -> ScriptedAdapter:
+    return ScriptedAdapter(
+        {
+            "detail-hawk": json.dumps(REQUIREMENTS),
+            "consistency-auditor": json.dumps(findings("consistency-auditor")),
+            "edge-case-devil": json.dumps(findings("edge-case-devil")),
+            "synthesizer": json.dumps(
+                {
+                    "protocol_version": "1.0",
+                    "request_id": "RUN-001",
+                    "summary": "Fix it.",
+                    "finding_order": ["FND-001", "FND-002"],
+                    "groups": [],
+                }
+            ),
+        }
+    )
+
+
 def test_run_review_merges_reviewers_deterministically():
     adapter = ScriptedAdapter(
         {
@@ -121,6 +140,50 @@ def test_run_review_merges_reviewers_deterministically():
     assert outcome.result["status"] == "changes_requested"
     assert outcome.result["complete"] is True
     assert [item["id"] for item in outcome.result["findings"]] == ["FND-001", "FND-002"]
+
+
+def test_run_review_emits_phase_progress() -> None:
+    events = []
+
+    outcome = run_review(
+        config(), request(), complete_adapter(), progress=events.append
+    )
+
+    assert outcome.result["status"] == "changes_requested"
+    kinds = [event.kind for event in events]
+    assert kinds[0] == "preflight"
+    assert kinds[-1] == "report_ready"
+    assert kinds.count("profile_started") == 4
+    assert kinds.count("profile_completed") == 4
+
+
+def test_invalid_output_failure_contains_model_and_validation_errors() -> None:
+    adapter = ScriptedAdapter({"detail-hawk": ["{}", "{}"]})
+
+    outcome = run_review(config(), request(), adapter)
+
+    failure = outcome.result["role_failures"][0]
+    assert failure["phase"] == "extract"
+    assert failure["model"] == "model"
+    assert failure["attempt"] == 2
+    assert failure["validation_errors"]
+
+
+def test_provider_error_is_sanitized_in_result_and_report() -> None:
+    adapter = ScriptedAdapter(
+        {
+            "detail-hawk": AdapterProviderError(
+                "provider failed\nAuthorization: secret\x00", status=503, retryable=True
+            )
+        }
+    )
+
+    outcome = run_review(config(), request(), adapter)
+
+    message = outcome.result["role_failures"][0]["message"]
+    assert message == "provider failed Authorization: secret "
+    assert "\nAuthorization" not in outcome.markdown
+    assert "\x00" not in outcome.markdown
 
 
 def test_missing_plan_short_circuits_model_calls():
