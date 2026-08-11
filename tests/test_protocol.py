@@ -1,6 +1,10 @@
 import pytest
 
-from round_table.validation import ProtocolValidationError, validate_artifact
+from round_table import validation
+from round_table.validation import (
+    ProtocolValidationError,
+    validate_artifact,
+)
 
 REQUEST = {
     "protocol_version": "1.0",
@@ -107,6 +111,39 @@ RESULT = {
 def test_validates_findings_and_partial_result() -> None:
     validate_artifact("findings", FINDINGS)
     validate_artifact("result", RESULT)
+
+
+def test_result_role_failure_accepts_diagnostic_metadata() -> None:
+    failure = {
+        "profile": "detail-hawk",
+        "phase": "extract",
+        "model": "model-id",
+        "kind": "invalid_output",
+        "message": "invalid output after repair",
+        "attempt": 2,
+        "validation_errors": [
+            {"path": "requirements/0/id", "message": "required"}
+        ],
+        "required": True,
+    }
+
+    validate_artifact(
+        "result",
+        {**RESULT, "status": "failed", "role_failures": [failure]},
+    )
+
+
+def test_result_role_failure_diagnostics_are_optional() -> None:
+    validate_artifact("result", RESULT)
+
+
+def test_validation_errors_have_stable_paths_and_messages() -> None:
+    errors = validation.validation_errors(
+        "requirements",
+        {"protocol_version": "1.0", "request_id": "RUN-001"},
+    )
+
+    assert errors == [{"path": "<root>", "message": "'requirements' is a required property"}]
 
 
 def test_speculative_finding_may_have_no_requirement_id() -> None:

@@ -43,3 +43,31 @@ def test_render_report_includes_result_details_and_synthesis():
     assert "Rollback is missing." in output
     assert "Role Failures" in output
     assert "Needs rollback." in output
+
+
+def test_render_report_sanitizes_diagnostic_context() -> None:
+    result = {
+        "request_id": "RUN-001",
+        "status": "failed",
+        "complete": False,
+        "findings": [],
+        "role_failures": [
+            {
+                "profile": "detail-hawk",
+                "phase": "extract\nforged heading",
+                "model": "model\rname",
+                "kind": "invalid_output",
+                "message": "bad\x00response\nmore",
+                "required": True,
+            }
+        ],
+        "omitted_sources": [],
+    }
+
+    output = render_report(result)
+
+    assert "detail-hawk [extract forged heading, model name]" in output
+    assert "bad response more" in output
+    assert "\x00" not in output
+    assert "\nforged heading" not in output
+    assert "\nmore" not in output

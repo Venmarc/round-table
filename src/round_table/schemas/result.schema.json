@@ -61,8 +61,23 @@
       "required": ["profile", "kind", "message", "required"],
       "properties": {
         "profile": {"type": "string", "minLength": 1},
+        "phase": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
         "kind": {"enum": ["timeout", "provider_error", "invalid_output", "configuration_error"]},
         "message": {"type": "string", "minLength": 1},
+        "attempt": {"type": "integer", "minimum": 1},
+        "validation_errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "message"],
+            "properties": {
+              "path": {"type": "string"},
+              "message": {"type": "string", "minLength": 1}
+            },
+            "additionalProperties": false
+          }
+        },
         "required": {"type": "boolean"}
       },
       "additionalProperties": false

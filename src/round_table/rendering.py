@@ -9,6 +9,13 @@ _STATUS = {
 }
 
 
+def _safe_diagnostic(value: object) -> str:
+    return "".join(
+        " " if character in "\r\n" or (ord(character) < 32 and character != "\t") else character
+        for character in str(value)
+    )
+
+
 def render_report(
     result: Mapping[str, object], synthesis: Mapping[str, object] | None = None
 ) -> str:
@@ -56,9 +63,17 @@ def render_report(
         lines += ["## Role Failures"]
         for failure in result["role_failures"]:
             requirement = "required" if failure["required"] else "optional"
+            context = [
+                _safe_diagnostic(failure[key])
+                for key in ("phase", "model")
+                if failure.get(key)
+            ]
+            label = _safe_diagnostic(failure["profile"])
+            if context:
+                label += f" [{', '.join(context)}]"
             lines.append(
-                f"- {failure['profile']} ({requirement}, {failure['kind']}): "
-                f"{failure['message']}"
+                f"- {label} ({requirement}, {_safe_diagnostic(failure['kind'])}): "
+                f"{_safe_diagnostic(failure['message'])}"
             )
         lines.append("")
     if result["omitted_sources"]:
