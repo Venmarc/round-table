@@ -62,7 +62,9 @@ def _repair_messages(
 ) -> tuple[dict[str, str], dict[str, str]]:
     system = (
         f"{profile_prompt}\n\nCorrect the prior response to match this complete JSON "
-        "Schema. Return corrected JSON only, with no Markdown fence or commentary.\n"
+        "Schema. Preserve supported meaning, correct only parsing and contract "
+        "violations, and add no new claims or findings. Return corrected JSON only, "
+        "with no Markdown fence or commentary.\n"
         f"{json.dumps(schema, sort_keys=True)}"
     )
     user = (

@@ -35,32 +35,39 @@ def render_report(
         ),
     )
     lines = [
-        f"# Round Table Review: {result['request_id']}",
+        f"# Round Table Review: {_safe_diagnostic(result['request_id'])}",
         "",
         f"Status: {_STATUS[result['status']]}",
         f"Complete: {'yes' if result['complete'] else 'no'}",
         "",
     ]
     if synthesis:
-        lines += ["## Summary", str(synthesis["summary"]), ""]
+        lines += ["## Summary", _safe_diagnostic(synthesis["summary"]), ""]
     else:
         lines += ["## Summary", f"{len(findings)} finding(s) reported.", ""]
     if findings:
         lines.append("## Findings")
         for finding in findings:
             lines += [
-                f"### {finding['id']}: {finding['claim']}",
-                f"- Type: {finding['type']}",
-                f"- Severity: {finding['severity']}",
-                f"- Confidence: {finding['confidence']}",
-                f"- Source profile: {finding['source_profile']}",
-                f"- Requirements: {', '.join(finding['requirement_ids']) or 'None'}",
+                f"### {_safe_diagnostic(finding['id'])}: "
+                f"{_safe_diagnostic(finding['claim'])}",
+                f"- Type: {_safe_diagnostic(finding['type'])}",
+                f"- Severity: {_safe_diagnostic(finding['severity'])}",
+                f"- Confidence: {_safe_diagnostic(finding['confidence'])}",
+                f"- Source profile: {_safe_diagnostic(finding['source_profile'])}",
+                "- Requirements: "
+                + _safe_diagnostic(", ".join(finding["requirement_ids"]) or "None"),
             ]
             for evidence in finding["evidence"]:
                 lines.append(
-                    f"- Evidence ({evidence['source_id']}): {evidence['quote']}"
+                    f"- Evidence ({_safe_diagnostic(evidence['source_id'])}): "
+                    f"{_safe_diagnostic(evidence['quote'])}"
                 )
-            lines += [f"- Recommendation: {finding['recommendation'] or 'None'}", ""]
+            lines += [
+                "- Recommendation: "
+                + _safe_diagnostic(finding["recommendation"] or "None"),
+                "",
+            ]
     if result["role_failures"]:
         lines += ["## Role Failures"]
         for failure in result["role_failures"]:
@@ -81,10 +88,16 @@ def render_report(
     if result["omitted_sources"]:
         lines += ["## Omitted Sources"]
         for source in result["omitted_sources"]:
-            lines.append(f"- {source['source_id']}: {source['reason']}")
+            lines.append(
+                f"- {_safe_diagnostic(source['source_id'])}: "
+                f"{_safe_diagnostic(source['reason'])}"
+            )
         lines.append("")
     if synthesis and synthesis["groups"]:
         lines += ["## Groups"]
         for group in synthesis["groups"]:
-            lines.append(f"- {group['heading']}: {', '.join(group['finding_ids'])}")
+            lines.append(
+                f"- {_safe_diagnostic(group['heading'])}: "
+                f"{_safe_diagnostic(', '.join(group['finding_ids']))}"
+            )
     return "\n".join(lines).rstrip() + "\n"

@@ -56,6 +56,9 @@ def test_invalid_output_is_repaired_once() -> None:
     assert len(adapter.invocations) == 2
     assert '"requirements"' in adapter.invocations[1].messages[0]["content"]
     assert "not json" in adapter.invocations[1].messages[1]["content"]
+    repair_system = adapter.invocations[1].messages[0]["content"].lower()
+    assert "preserve supported meaning" in repair_system
+    assert "add no new claims" in repair_system
     assert [event.kind for event in events] == ["repair_started", "repair_succeeded"]
 
 

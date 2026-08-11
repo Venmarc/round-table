@@ -176,6 +176,28 @@ def test_retry_after_replaces_backoff_and_is_capped(
     assert delays == [8]
 
 
+def test_non_finite_retry_after_uses_backoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KEY", "secret")
+    delays = []
+    error = HTTPError("url", 503, "busy", {"Retry-After": "nan"}, None)
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(error),
+    )
+    adapter = OpenAICompatibleAdapter.from_settings(
+        {"base_url": "https://provider.example", "api_key_env": "KEY"},
+        retries=1,
+        sleep=delays.append,
+    )
+
+    with pytest.raises(AdapterProviderError):
+        adapter.complete(INVOCATION)
+
+    assert delays == [1]
+
+
 @pytest.mark.parametrize("error", [URLError("offline"), TimeoutError()])
 def test_network_and_timeout_failures_retry(
     error: Exception, monkeypatch: pytest.MonkeyPatch

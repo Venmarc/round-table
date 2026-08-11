@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import time
 from collections.abc import Callable, Mapping
@@ -173,6 +174,8 @@ def _retry_after(error: HTTPError) -> float | None:
     try:
         delay = float(value)
     except (TypeError, ValueError):
+        return None
+    if not math.isfinite(delay):
         return None
     return max(0, delay)
 

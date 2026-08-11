@@ -224,6 +224,21 @@ def test_optional_reviewer_failure_is_partial():
     assert "edge-case-devil" in outcome.markdown
 
 
+def test_all_reviewers_failing_never_approves() -> None:
+    adapter = ScriptedAdapter(
+        {
+            "detail-hawk": json.dumps(REQUIREMENTS),
+            "consistency-auditor": AdapterTimeoutError("late"),
+            "edge-case-devil": AdapterTimeoutError("late"),
+        }
+    )
+
+    outcome = run_review(config(), request(), adapter)
+
+    assert outcome.result["status"] == "failed"
+    assert outcome.result["complete"] is False
+
+
 def test_required_reviewer_failure_is_fatal_only_in_strict_mode():
     value = config()
     value["profiles"]["reviewers"][1]["required"] = True

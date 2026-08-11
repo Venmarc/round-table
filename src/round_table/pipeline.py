@@ -143,7 +143,16 @@ def run_review(
                 )
         except Exception as error:
             failures.append(_failure(synth_profile, error, "synthesize"))
-    outcome = _outcome(request, findings, failures, [], config, synthesis)
+    all_reviewers_failed = bool(reviewers) and not envelopes
+    outcome = _outcome(
+        request,
+        findings,
+        failures,
+        [],
+        config,
+        synthesis,
+        fatal=all_reviewers_failed,
+    )
     _emit(progress, "report_ready", detail="review report ready")
     return outcome
 

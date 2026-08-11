@@ -186,3 +186,44 @@ def test_progress_and_errors_are_single_line_and_secret_safe(
     assert "start now" in captured.err
     assert secret not in (output / "RUN-001.md").read_text()
     assert secret not in (output / "RUN-001.json").read_text()
+
+
+def test_cli_redacts_secrets_from_model_derived_json_fields(
+    tmp_path, monkeypatch
+):
+    config, request, output = write_valid_cli_inputs(tmp_path)
+    secret = "model-echoed-secret"
+    monkeypatch.setenv("KEY", secret)
+    monkeypatch.setattr(
+        "round_table.cli.OpenAICompatibleAdapter.from_settings",
+        lambda *args, **kwargs: object(),
+    )
+    result = {
+        "protocol_version": "1.0",
+        "request_id": "RUN-001",
+        "status": "changes_requested",
+        "complete": True,
+        "findings": [
+            {
+                "id": "FND-001",
+                "type": "observed",
+                "severity": "high",
+                "confidence": "high",
+                "claim": secret,
+                "evidence": [{"source_id": "SRC-001", "quote": secret}],
+                "source_profile": "reviewer",
+                "requirement_ids": [],
+                "recommendation": secret,
+            }
+        ],
+        "role_failures": [],
+        "omitted_sources": [],
+    }
+    monkeypatch.setattr(
+        "round_table.cli.run_review",
+        lambda *args, **kwargs: RunOutcome(result, secret + "\n", None),
+    )
+
+    assert main(["review", "--config", str(config), "--request", str(request)]) == 0
+    assert secret not in (output / "RUN-001.md").read_text()
+    assert secret not in (output / "RUN-001.json").read_text()

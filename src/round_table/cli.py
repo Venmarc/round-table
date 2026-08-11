@@ -139,11 +139,17 @@ def _safe_text(value: object, secrets: list[str]) -> str:
 
 
 def _redact_value(value: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
-    result = copy.deepcopy(value)
-    for failure in result.get("role_failures", []):
-        failure["message"] = _safe_text(failure["message"], secrets)
-        for error in failure.get("validation_errors", []):
-            error["message"] = _safe_text(error["message"], secrets)
+    def redact(item: object) -> object:
+        if isinstance(item, dict):
+            return {key: redact(child) for key, child in item.items()}
+        if isinstance(item, list):
+            return [redact(child) for child in item]
+        if isinstance(item, str):
+            return _safe_text(item, secrets)
+        return copy.deepcopy(item)
+
+    result = redact(value)
+    assert isinstance(result, dict)
     return result
 
 
