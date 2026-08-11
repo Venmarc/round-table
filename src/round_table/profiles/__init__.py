@@ -19,7 +19,9 @@ class ProfileDefinition:
 def load_profile(name: str) -> ProfileDefinition:
     package = files("round_table.profiles")
     try:
-        manifest = json.loads(package.joinpath("manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads(
+            package.joinpath("manifest.json").read_text(encoding="utf-8")
+        )
         entry: dict[str, Any] = manifest[name]
         prompt = package.joinpath(entry["prompt"]).read_text(encoding="utf-8")
         profile = ProfileDefinition(

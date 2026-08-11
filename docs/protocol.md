@@ -1,7 +1,7 @@
 # Round Table Protocol 1.0
 
 Round Table uses JSON-compatible artifacts for internal interchange. Human-facing
-Markdown rendering is a separate layer planned for a later milestone.
+Markdown rendering is a separate deterministic presentation layer.
 
 ## Versioning
 
@@ -39,6 +39,12 @@ cross-artifact relationship. The fixed-phase pipeline must enforce these rules:
 - Request IDs agree across all artifacts in one run.
 - Each finding's `source_profile` agrees with its producing findings envelope.
 - A required profile failure affects strict-mode status.
+
+## Synthesis
+
+The optional synthesis artifact supplies summary text, finding order, and group
+headings. It is presentation metadata only. The program owns status, completion,
+finding severity, evidence, and all final result fields.
 
 ## Examples
 

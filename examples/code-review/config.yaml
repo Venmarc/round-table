@@ -1,0 +1,15 @@
+protocol_version: "1.0"
+adapter:
+  type: openai-compatible
+  settings:
+    base_url: https://provider.example/v1
+    api_key_env: ROUND_TABLE_API_KEY
+profiles:
+  extractor: {prompt: detail-hawk, model: provider-model-id, required: true}
+  reviewers:
+    - {prompt: consistency-auditor, model: provider-model-id, required: false}
+    - {prompt: edge-case-devil, model: provider-model-id, required: false}
+  synthesizer: {prompt: synthesizer, model: provider-model-id, required: false}
+execution: {timeout_seconds: 30, retries: 0, concurrency: 2, strict: false}
+policy: {changes_requested_at: high}
+output: {directory: .round-table/results, retain_json: false}

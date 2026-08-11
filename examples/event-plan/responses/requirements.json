@@ -1,0 +1,1 @@
+{"protocol_version":"1.0","request_id":"RUN-EVENT-001","requirements":[{"id":"REQ-001","statement":"The event has an emergency contact.","type":"constraint","provenance":[{"source_id":"SRC-EVENT-001","quote":"must have an emergency contact"}],"ambiguity":null,"conflicts_with":[]}]}

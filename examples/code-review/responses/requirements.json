@@ -1,0 +1,1 @@
+{"protocol_version":"1.0","request_id":"RUN-CODE-001","requirements":[{"id":"REQ-001","statement":"The change includes rollback.","type":"constraint","provenance":[{"source_id":"SRC-CODE-001","quote":"must include rollback"}],"ambiguity":null,"conflicts_with":[]}]}

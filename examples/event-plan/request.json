@@ -1,0 +1,1 @@
+{"protocol_version":"1.0","request_id":"RUN-EVENT-001","intent":"plan_review","instruction":"Review the event plan.","sources":[{"id":"SRC-EVENT-001","kind":"instruction","label":"Brief","content":"The event must have an emergency contact."},{"id":"SRC-EVENT-002","kind":"plan","label":"Event plan","content":"Doors open at six."}],"requested_profiles":[]}

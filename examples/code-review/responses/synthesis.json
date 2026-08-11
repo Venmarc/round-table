@@ -1,0 +1,1 @@
+{"protocol_version":"1.0","request_id":"RUN-CODE-001","summary":"The implementation needs explicit rollback and recovery evidence.","finding_order":["FND-001","FND-002"],"groups":[{"heading":"Release safety","finding_ids":["FND-001"]}]}

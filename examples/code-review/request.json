@@ -1,0 +1,11 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "RUN-CODE-001",
+  "intent": "audit",
+  "instruction": "Audit the implementation for release safety.",
+  "sources": [
+    {"id": "SRC-CODE-001", "kind": "instruction", "label": "Brief", "content": "The change must include rollback."},
+    {"id": "SRC-CODE-002", "kind": "evidence", "label": "Implementation", "content": "Deploy after tests pass."}
+  ],
+  "requested_profiles": []
+}

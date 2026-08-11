@@ -5,9 +5,9 @@ implementations, and other artifacts from multiple specialist perspectives.
 
 ## Status
 
-Round Table is at the contract-design stage. This repository currently provides
-the protocol and configuration foundation; model adapters and orchestration are
-not implemented yet.
+Round Table provides a usable single-adapter MVP: portable profiles, validated
+model artifacts, concurrent review orchestration, deterministic policy, and
+Markdown output.
 
 ## Agent Agnosticism
 
@@ -34,14 +34,35 @@ python -m venv .venv
 .venv/bin/python -m ruff check .
 ```
 
+## Run A Review
+
+```bash
+export ROUND_TABLE_API_KEY="your-provider-key"
+.venv/bin/round-table review \
+  --config round-table.example.yaml \
+  --request examples/audit/request.json
+```
+
+Replace the example base URL and every model ID with values offered by one
+OpenAI-compatible provider. See [adapter configuration](docs/adapters.md).
+
+## What Works
+
+- One OpenAI-compatible endpoint per run.
+- Portable extractor, reviewer, and synthesizer profiles.
+- Validated JSON artifacts, deterministic status, partial failures, and Markdown.
+
+## Deferred
+
+OpenCode delegation, host-specific installation, provider fallback, per-profile
+adapters, automatic context discovery, and automatic chunking are deferred.
+
 ## Design
 
 See `docs/superpowers/specs/2026-08-10-round-table-design.md` for the approved
 design and `docs/roadmap.md` for milestone boundaries.
 
-The example configuration can be loaded and validated now. Its profile paths
-refer to files planned for the next milestone; profile execution is not yet
-implemented.
+The example configuration uses stable packaged profile names.
 
 ## Protocol Examples
 
