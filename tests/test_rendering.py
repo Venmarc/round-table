@@ -84,7 +84,7 @@ def test_render_report_sanitizes_model_derived_fields() -> None:
                 "type": "observed",
                 "severity": "high",
                 "confidence": "high",
-                "claim": "claim\x1b[31m\nnext",
+                "claim": "claim\x1b[31m\nnext\u009bunsafe",
                 "source_profile": "reviewer",
                 "requirement_ids": [],
                 "evidence": [{"source_id": "SRC-001", "quote": "quote\rline"}],
@@ -105,6 +105,7 @@ def test_render_report_sanitizes_model_derived_fields() -> None:
     )
 
     assert "\x1b" not in output
+    assert "\u009b" not in output
     assert "\x00" not in output
     assert "claim [31m next" in output
     assert "quote line" in output

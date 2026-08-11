@@ -209,7 +209,7 @@ def test_cli_redacts_secrets_from_model_derived_json_fields(
                 "type": "observed",
                 "severity": "high",
                 "confidence": "high",
-                "claim": secret,
+                "claim": secret + "\u009bunsafe",
                 "evidence": [{"source_id": "SRC-001", "quote": secret}],
                 "source_profile": "reviewer",
                 "requirement_ids": [],
@@ -227,3 +227,4 @@ def test_cli_redacts_secrets_from_model_derived_json_fields(
     assert main(["review", "--config", str(config), "--request", str(request)]) == 0
     assert secret not in (output / "RUN-001.md").read_text()
     assert secret not in (output / "RUN-001.json").read_text()
+    assert "\u009b" not in (output / "RUN-001.json").read_text()

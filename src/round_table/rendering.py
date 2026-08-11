@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from unicodedata import category
 
 _RANK = {"low": 0, "medium": 1, "high": 2, "blocker": 3}
 _STATUS = {
@@ -12,7 +13,7 @@ _STATUS = {
 def _safe_diagnostic(value: object) -> str:
     return "".join(
         " "
-        if character in "\r\n" or (ord(character) < 32 and character != "\t")
+        if category(character) == "Cc" and character != "\t"
         else character
         for character in str(value)
     )

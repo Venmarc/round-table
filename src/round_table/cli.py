@@ -6,6 +6,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+from unicodedata import category
 from urllib.parse import urlparse
 
 from .adapters import (
@@ -129,7 +130,7 @@ def _preflight(config: dict[str, Any], request: dict[str, Any]) -> None:
 
 def _safe_text(value: object, secrets: list[str]) -> str:
     text = "".join(
-        " " if character in "\r\n" or ord(character) < 32 else character
+        " " if category(character) == "Cc" and character != "\t" else character
         for character in str(value)
     )
     for secret in secrets:
