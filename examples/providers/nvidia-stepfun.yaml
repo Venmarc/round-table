@@ -1,0 +1,32 @@
+protocol_version: "1.0"
+adapter:
+  type: openai-compatible
+  settings:
+    base_url: https://integrate.api.nvidia.com/v1
+    api_key_env: NVIDIA_API_KEY
+profiles:
+  extractor:
+    prompt: detail-hawk
+    model: stepfun-ai/step-3.7-flash
+    required: true
+  reviewers:
+    - prompt: consistency-auditor
+      model: stepfun-ai/step-3.7-flash
+      required: true
+    - prompt: edge-case-devil
+      model: stepfun-ai/step-3.7-flash
+      required: true
+  synthesizer:
+    prompt: synthesizer
+    model: stepfun-ai/step-3.7-flash
+    required: true
+execution:
+  timeout_seconds: 120
+  retries: 1
+  concurrency: 3
+  strict: true
+policy:
+  changes_requested_at: high
+output:
+  directory: .round-table/results
+  retain_json: true
