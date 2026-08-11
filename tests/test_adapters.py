@@ -104,28 +104,107 @@ def test_adapter_maps_timeout(
         adapter.complete(INVOCATION)
 
 
-@pytest.mark.parametrize(
-    "error", [HTTPError("url", 500, "error", {}, None), URLError("offline")]
-)
-def test_adapter_retries_provider_errors(
-    error: Exception, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 410, 422])
+def test_permanent_http_errors_are_not_retried(
+    status: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("KEY", "secret")
-    attempts = 0
+    attempts = []
 
     def fail(*args: object, **kwargs: object) -> None:
-        nonlocal attempts
-        attempts += 1
-        raise error
+        attempts.append(1)
+        raise HTTPError("url", status, "bad", {}, None)
 
     monkeypatch.setattr("round_table.adapters.urlopen", fail)
     adapter = OpenAICompatibleAdapter.from_settings(
-        {"base_url": "https://provider.example", "api_key_env": "KEY"}, retries=2
+        {"base_url": "https://provider.example", "api_key_env": "KEY"},
+        retries=3,
+        sleep=lambda seconds: None,
+    )
+
+    with pytest.raises(AdapterProviderError) as raised:
+        adapter.complete(INVOCATION)
+    assert len(attempts) == 1
+    assert raised.value.status == status
+    assert raised.value.retryable is False
+
+
+def test_transient_http_error_uses_capped_backoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KEY", "secret")
+    delays = []
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            HTTPError("url", 503, "busy", {}, None)
+        ),
+    )
+    adapter = OpenAICompatibleAdapter.from_settings(
+        {"base_url": "https://provider.example", "api_key_env": "KEY"},
+        retries=3,
+        sleep=delays.append,
+    )
+
+    with pytest.raises(AdapterProviderError) as raised:
+        adapter.complete(INVOCATION)
+
+    assert delays == [1, 2, 4]
+    assert raised.value.status == 503
+    assert raised.value.retryable is True
+
+
+def test_retry_after_replaces_backoff_and_is_capped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KEY", "secret")
+    delays = []
+    error = HTTPError("url", 429, "busy", {"Retry-After": "30"}, None)
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(error),
+    )
+    adapter = OpenAICompatibleAdapter.from_settings(
+        {"base_url": "https://provider.example", "api_key_env": "KEY"},
+        retries=1,
+        sleep=delays.append,
     )
 
     with pytest.raises(AdapterProviderError):
         adapter.complete(INVOCATION)
-    assert attempts == 3
+
+    assert delays == [8]
+
+
+@pytest.mark.parametrize("error", [URLError("offline"), TimeoutError()])
+def test_network_and_timeout_failures_retry(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KEY", "secret")
+    delays = []
+    attempts = []
+
+    def fail(*args: object, **kwargs: object) -> None:
+        attempts.append(1)
+        raise error
+
+    monkeypatch.setattr("round_table.adapters.urlopen", fail)
+    adapter = OpenAICompatibleAdapter.from_settings(
+        {"base_url": "https://provider.example", "api_key_env": "KEY"},
+        retries=2,
+        sleep=delays.append,
+    )
+
+    expected_error = (
+        AdapterTimeoutError
+        if isinstance(error, TimeoutError)
+        else AdapterProviderError
+    )
+    with pytest.raises(expected_error):
+        adapter.complete(INVOCATION)
+
+    assert len(attempts) == 3
+    assert delays == [1, 2]
 
 
 @pytest.mark.parametrize(
