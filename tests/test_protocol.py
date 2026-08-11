@@ -143,7 +143,9 @@ def test_validation_errors_have_stable_paths_and_messages() -> None:
         {"protocol_version": "1.0", "request_id": "RUN-001"},
     )
 
-    assert errors == [{"path": "<root>", "message": "'requirements' is a required property"}]
+    assert errors == [
+        {"path": "<root>", "message": "'requirements' is a required property"}
+    ]
 
 
 def test_speculative_finding_may_have_no_requirement_id() -> None:

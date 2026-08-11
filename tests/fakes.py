@@ -2,13 +2,18 @@ from round_table.adapters import ProfileInvocation
 
 
 class ScriptedAdapter:
-    def __init__(self, scripts: dict[str, str | Exception]) -> None:
-        self.scripts = scripts
+    def __init__(
+        self, scripts: dict[str, str | Exception | list[str | Exception]]
+    ) -> None:
+        self.scripts = {
+            profile: list(value) if isinstance(value, list) else [value]
+            for profile, value in scripts.items()
+        }
         self.invocations: list[ProfileInvocation] = []
 
     def complete(self, invocation: ProfileInvocation) -> str:
         self.invocations.append(invocation)
-        value = self.scripts[invocation.profile]
+        value = self.scripts[invocation.profile].pop(0)
         if isinstance(value, Exception):
             raise value
         return value

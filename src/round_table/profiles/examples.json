@@ -1,0 +1,56 @@
+{
+  "requirements": {
+    "protocol_version": "1.0",
+    "request_id": "RUN-EXAMPLE",
+    "requirements": [
+      {
+        "id": "REQ-001",
+        "statement": "The artifact must satisfy the stated requirement.",
+        "type": "constraint",
+        "provenance": [
+          {
+            "source_id": "SRC-EXAMPLE",
+            "quote": "must satisfy the stated requirement"
+          }
+        ],
+        "ambiguity": null,
+        "conflicts_with": []
+      }
+    ]
+  },
+  "findings": {
+    "protocol_version": "1.0",
+    "request_id": "RUN-EXAMPLE",
+    "profile": "example-reviewer",
+    "findings": [
+      {
+        "id": "FND-001",
+        "type": "observed",
+        "severity": "high",
+        "confidence": "high",
+        "claim": "The artifact does not satisfy the requirement.",
+        "evidence": [
+          {
+            "source_id": "SRC-EXAMPLE",
+            "quote": "The artifact omits the required behavior."
+          }
+        ],
+        "source_profile": "example-reviewer",
+        "requirement_ids": ["REQ-001"],
+        "recommendation": "Add the required behavior."
+      }
+    ]
+  },
+  "synthesis": {
+    "protocol_version": "1.0",
+    "request_id": "RUN-EXAMPLE",
+    "summary": "The artifact needs a required correction.",
+    "finding_order": ["FND-001"],
+    "groups": [
+      {
+        "heading": "Required corrections",
+        "finding_ids": ["FND-001"]
+      }
+    ]
+  }
+}

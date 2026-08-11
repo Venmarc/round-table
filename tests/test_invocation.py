@@ -7,13 +7,13 @@ from round_table.invocation import InvalidModelOutput, invoke_profile
 
 
 class RecordingAdapter:
-    def __init__(self, text: str):
-        self.text = text
+    def __init__(self, text: str | list[str]):
+        self.responses = [text] if isinstance(text, str) else list(text)
         self.invocations: list[ProfileInvocation] = []
 
     def complete(self, invocation: ProfileInvocation) -> str:
         self.invocations.append(invocation)
-        return self.text
+        return self.responses.pop(0)
 
 
 VALID = json.dumps(
@@ -39,7 +39,62 @@ def test_invoke_profile_sends_packaged_prompt_and_sorted_payload() -> None:
     assert call.timeout_seconds == 12
 
 
-@pytest.mark.parametrize("text", ["not json", "[]", '{"protocol_version":"1.0"}'])
-def test_invoke_profile_rejects_invalid_model_output(text: str) -> None:
-    with pytest.raises(InvalidModelOutput):
-        invoke_profile(RecordingAdapter(text), CONFIG, {}, 12)
+def test_valid_output_does_not_repair() -> None:
+    adapter = RecordingAdapter(VALID)
+
+    assert invoke_profile(adapter, CONFIG, {}, 12)["requirements"] == []
+    assert len(adapter.invocations) == 1
+
+
+def test_invalid_output_is_repaired_once() -> None:
+    adapter = RecordingAdapter(["```json\nnot json\n```", VALID])
+    events = []
+
+    result = invoke_profile(adapter, CONFIG, {}, 12, progress=events.append)
+
+    assert result["requirements"] == []
+    assert len(adapter.invocations) == 2
+    assert '"requirements"' in adapter.invocations[1].messages[0]["content"]
+    assert "not json" in adapter.invocations[1].messages[1]["content"]
+    assert [event.kind for event in events] == ["repair_started", "repair_succeeded"]
+
+
+def test_invalid_repair_raises_with_structured_errors() -> None:
+    adapter = RecordingAdapter(["{}", "{}"])
+
+    with pytest.raises(InvalidModelOutput) as raised:
+        invoke_profile(adapter, CONFIG, {}, 12)
+
+    assert raised.value.profile == "detail-hawk"
+    assert raised.value.phase == "extract"
+    assert raised.value.model == "model-id"
+    assert raised.value.attempt == 2
+    assert raised.value.validation_errors
+    assert len(adapter.invocations) == 2
+
+
+def test_accepts_one_surrounding_json_fence() -> None:
+    result = invoke_profile(
+        RecordingAdapter(f"```json\n{VALID}\n```"), CONFIG, {}, 12
+    )
+
+    assert result["requirements"] == []
+
+
+def test_does_not_normalize_invalid_fields_during_repair() -> None:
+    invalid = json.dumps(
+        {
+            "protocol_version": "1.0",
+            "request_id": "RUN-001",
+            "requirements": [],
+            "canonical_id": "REQ-001",
+        }
+    )
+
+    with pytest.raises(InvalidModelOutput) as raised:
+        invoke_profile(RecordingAdapter([invalid, invalid]), CONFIG, {}, 12)
+
+    assert any(
+        "canonical_id" in error["message"]
+        for error in raised.value.validation_errors
+    )

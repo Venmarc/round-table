@@ -1,6 +1,6 @@
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -21,6 +21,17 @@ class AdapterProviderError(RuntimeError):
 
 class AdapterResponseError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class ProgressEvent:
+    kind: str
+    profile: str
+    model: str
+    detail: str
+
+
+ProgressCallback = Callable[[ProgressEvent], None]
 
 
 @dataclass(frozen=True)

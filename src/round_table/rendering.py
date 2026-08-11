@@ -11,7 +11,9 @@ _STATUS = {
 
 def _safe_diagnostic(value: object) -> str:
     return "".join(
-        " " if character in "\r\n" or (ord(character) < 32 and character != "\t") else character
+        " "
+        if character in "\r\n" or (ord(character) < 32 and character != "\t")
+        else character
         for character in str(value)
     )
 
