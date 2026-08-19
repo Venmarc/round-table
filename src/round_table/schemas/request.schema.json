@@ -17,6 +17,10 @@
       "type": "array",
       "items": {"type": "string", "minLength": 1},
       "uniqueItems": true
+    },
+    "task_briefings": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
     }
   },
   "additionalProperties": false,

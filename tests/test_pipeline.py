@@ -1,7 +1,7 @@
 import json
 
 from round_table.adapters import AdapterProviderError, AdapterTimeoutError
-from round_table.pipeline import run_review
+from round_table.pipeline import build_task_briefing, run_review
 from tests.fakes import ScriptedAdapter
 
 
@@ -113,6 +113,105 @@ def complete_adapter() -> ScriptedAdapter:
     )
 
 
+def test_fallback_briefing_is_deterministic_and_role_specific() -> None:
+    profile = config()["profiles"]["reviewers"][0]
+
+    first = build_task_briefing(request(), REQUIREMENTS, profile)
+    second = build_task_briefing(request(), REQUIREMENTS, profile)
+
+    assert first == second
+    text, source = first
+    assert source == "fallback"
+    assert "Review intent: consolidate" in text
+    assert "Review this." in text
+    assert "Brief (instruction)" in text
+    assert "Target artifact: findings" in text
+    assert "Canonical requirement count: 1" in text
+    assert "Active role: consistency-auditor" in text
+    assert "guidance, not evidence" in text
+
+
+def test_host_briefing_overrides_fallback_for_only_matching_profile() -> None:
+    value = request()
+    value["task_briefings"] = {"consistency-auditor": "Audit line-by-line."}
+
+    briefing, source = build_task_briefing(
+        value, REQUIREMENTS, config()["profiles"]["reviewers"][0]
+    )
+
+    assert briefing == "Audit line-by-line."
+    assert source == "host"
+
+
+def test_fallback_uses_phase_target_for_extraction_and_synthesis() -> None:
+    extractor_text, _ = build_task_briefing(
+        request(), None, config()["profiles"]["extractor"]
+    )
+    synthesis_text, _ = build_task_briefing(
+        request(), REQUIREMENTS, config()["profiles"]["synthesizer"]
+    )
+
+    assert "Target artifact: requirements" in extractor_text
+    assert "Target artifact: synthesis" in synthesis_text
+    assert "Canonical requirement count: 0" in extractor_text
+    assert "Canonical requirement count: 1" in synthesis_text
+
+
+def test_pipeline_layers_briefings_without_adding_them_to_payload() -> None:
+    value = request()
+    value["task_briefings"] = {"consistency-auditor": "Audit line-by-line."}
+    adapter = complete_adapter()
+
+    run_review(config(), value, adapter)
+
+    reviewer_calls = {
+        call.profile: call
+        for call in adapter.invocations
+        if call.profile in {"consistency-auditor", "edge-case-devil"}
+    }
+    assert "Audit line-by-line." in reviewer_calls["consistency-auditor"].messages[0][
+        "content"
+    ]
+    assert "Active role: edge-case-devil" in reviewer_calls[
+        "edge-case-devil"
+    ].messages[0]["content"]
+    for call in reviewer_calls.values():
+        payload = json.loads(call.messages[1]["content"])
+        assert set(payload) == {"request", "requirements"}
+        assert "task_briefing" not in payload
+        assert "task_briefings" not in payload["request"]
+        assert "Audit line-by-line." not in call.messages[1]["content"]
+
+
+def test_run_review_retains_briefing_provenance_without_briefing_text() -> None:
+    value = request()
+    value["task_briefings"] = {
+        "consistency-auditor": "Host-only investigation context."
+    }
+
+    outcome = run_review(config(), value, complete_adapter())
+
+    assert outcome.result["briefing_provenance"] == [
+        {"profile": "detail-hawk", "source": "fallback"},
+        {"profile": "consistency-auditor", "source": "host"},
+        {"profile": "edge-case-devil", "source": "fallback"},
+        {"profile": "synthesizer", "source": "fallback"},
+    ]
+    assert "Host-only investigation context." not in json.dumps(outcome.result)
+
+
+def test_failed_profile_retains_briefing_provenance() -> None:
+    outcome = run_review(
+        config(),
+        request(),
+        ScriptedAdapter({"detail-hawk": AdapterTimeoutError("late")}),
+    )
+
+    assert outcome.result["briefing_provenance"] == [
+        {"profile": "detail-hawk", "source": "fallback"}
+    ]
+
+
 def test_run_review_merges_reviewers_deterministically():
     adapter = ScriptedAdapter(
         {
@@ -190,6 +289,7 @@ def test_missing_plan_short_circuits_model_calls():
     adapter = ScriptedAdapter({})
     outcome = run_review(config(), request("plan_review"), adapter)
     assert outcome.result["status"] == "insufficient_context"
+    assert "briefing_provenance" not in outcome.result
     assert not adapter.invocations
 
 

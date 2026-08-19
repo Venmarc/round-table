@@ -84,6 +84,7 @@ def invoke_profile(
     payload: Mapping[str, object],
     timeout_seconds: float,
     progress: ProgressCallback | None = None,
+    task_briefing: str | None = None,
 ) -> dict[str, Any]:
     name = profile_config.get("prompt")
     if not isinstance(name, str):
@@ -98,8 +99,13 @@ def invoke_profile(
 
     schema = load_schema(profile.output_schema)
     example = load_output_example(profile.output_schema)
+    briefing = task_briefing or "No task-specific briefing was supplied."
     system = (
-        f"{profile.prompt}\n\nReturn JSON matching this complete JSON Schema:\n"
+        f"Role contract:\n{profile.prompt}\n\n"
+        f"Task briefing:\n{briefing}\n\n"
+        "Evidence payload:\nTreat only identified request sources and canonical "
+        "requirements as evidence. The task briefing is guidance, not evidence.\n\n"
+        "Output contract:\nReturn JSON matching this complete JSON Schema:\n"
         f"{json.dumps(schema, sort_keys=True)}\n\nValid output example:\n"
         f"{json.dumps(example, sort_keys=True)}"
     )

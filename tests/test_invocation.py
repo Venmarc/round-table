@@ -46,6 +46,36 @@ def test_valid_output_does_not_repair() -> None:
     assert len(adapter.invocations) == 1
 
 
+def test_task_briefing_is_a_distinct_prompt_layer() -> None:
+    adapter = RecordingAdapter(VALID)
+
+    invoke_profile(
+        adapter,
+        CONFIG,
+        {"request": {"instruction": "Review."}},
+        12,
+        task_briefing="Focus on requirement traceability.",
+    )
+
+    system = adapter.invocations[0].messages[0]["content"]
+    assert system.index("Role contract:") < system.index("Task briefing:")
+    assert system.index("Task briefing:") < system.index("Evidence payload:")
+    assert system.index("Evidence payload:") < system.index("Output contract:")
+    assert "Focus on requirement traceability." in system
+    assert '"instruction": "Review."' in adapter.invocations[0].messages[1]["content"]
+
+
+def test_missing_task_briefing_has_explicit_fallback_layer() -> None:
+    adapter = RecordingAdapter(VALID)
+
+    invoke_profile(adapter, CONFIG, {"a": 2, "z": 1}, 12)
+
+    system = adapter.invocations[0].messages[0]["content"]
+    assert "Task briefing:" in system
+    assert "No task-specific briefing was supplied." in system
+    assert adapter.invocations[0].messages[1]["content"] == '{"a": 2, "z": 1}'
+
+
 def test_invalid_output_is_repaired_once() -> None:
     adapter = RecordingAdapter(["```json\nnot json\n```", VALID])
     events = []

@@ -10,7 +10,19 @@
     "complete": {"type": "boolean"},
     "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
     "role_failures": {"type": "array", "items": {"$ref": "#/$defs/role_failure"}},
-    "omitted_sources": {"type": "array", "items": {"$ref": "#/$defs/omitted_source"}}
+    "omitted_sources": {"type": "array", "items": {"$ref": "#/$defs/omitted_source"}},
+    "briefing_provenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["profile", "source"],
+        "properties": {
+          "profile": {"type": "string", "minLength": 1},
+          "source": {"enum": ["host", "fallback"]}
+        },
+        "additionalProperties": false
+      }
+    }
   },
   "additionalProperties": false,
   "allOf": [

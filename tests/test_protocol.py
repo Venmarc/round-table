@@ -54,6 +54,26 @@ def test_validates_request_and_requirements() -> None:
     validate_artifact("requirements", REQUIREMENTS)
 
 
+def test_request_accepts_role_specific_task_briefings() -> None:
+    validate_artifact(
+        "request",
+        {
+            **REQUEST,
+            "task_briefings": {
+                "consistency-auditor": "Compare requirements with the plan.",
+                "edge-case-devil": "Probe failure recovery and hidden assumptions.",
+            },
+        },
+    )
+
+
+def test_request_rejects_empty_task_briefing() -> None:
+    with pytest.raises(ProtocolValidationError, match="non-empty"):
+        validate_artifact(
+            "request", {**REQUEST, "task_briefings": {"detail-hawk": ""}}
+        )
+
+
 def test_plan_review_without_a_plan_source_reaches_pipeline() -> None:
     validate_artifact("request", {**REQUEST, "sources": REQUEST["sources"][:1]})
 
@@ -111,6 +131,32 @@ RESULT = {
 def test_validates_findings_and_partial_result() -> None:
     validate_artifact("findings", FINDINGS)
     validate_artifact("result", RESULT)
+
+
+def test_result_accepts_briefing_provenance() -> None:
+    validate_artifact(
+        "result",
+        {
+            **RESULT,
+            "briefing_provenance": [
+                {"profile": "detail-hawk", "source": "fallback"},
+                {"profile": "consistency-auditor", "source": "host"},
+            ],
+        },
+    )
+
+
+def test_result_briefing_provenance_rejects_unknown_source() -> None:
+    with pytest.raises(ProtocolValidationError, match="host|fallback"):
+        validate_artifact(
+            "result",
+            {
+                **RESULT,
+                "briefing_provenance": [
+                    {"profile": "detail-hawk", "source": "model"}
+                ],
+            },
+        )
 
 
 def test_result_role_failure_accepts_diagnostic_metadata() -> None:
