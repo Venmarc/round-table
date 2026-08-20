@@ -164,7 +164,15 @@ def _safe_text(value: object, limit: int = 500) -> str:
 
 def _http_error_detail(error: HTTPError) -> str:
     reason = _safe_text(error.reason)
-    return f"provider request failed with HTTP {error.code}: {reason}"
+    body = ""
+    try:
+        raw_body = error.read().decode("utf-8", errors="replace")
+    except (AttributeError, OSError):
+        raw_body = ""
+    if raw_body:
+        body = _safe_text(raw_body)
+    suffix = f": {body}" if body else ""
+    return f"provider request failed with HTTP {error.code}: {reason}{suffix}"
 
 
 def _retry_after(error: HTTPError) -> float | None:
@@ -182,9 +190,23 @@ def _retry_after(error: HTTPError) -> float | None:
 
 def _response_text(value: object) -> str:
     try:
-        content = value["choices"][0]["message"]["content"]  # type: ignore[index]
+        choice = value["choices"][0]  # type: ignore[index]
+        message = choice["message"]  # type: ignore[index]
+        content = message["content"]  # type: ignore[index]
     except (KeyError, IndexError, TypeError) as error:
         raise AdapterResponseError("provider response lacks message content") from error
     if not isinstance(content, str) or not content:
+        if isinstance(message, dict) and message.get("reasoning_content"):
+            finish_reason = (
+                choice.get("finish_reason") if isinstance(choice, dict) else None
+            )
+            detail = (
+                f" (finish_reason: {_safe_text(finish_reason)})"
+                if finish_reason
+                else ""
+            )
+            raise AdapterResponseError(
+                "provider response contains reasoning but no message content" + detail
+            )
         raise AdapterResponseError("provider response content must be non-empty text")
     return content

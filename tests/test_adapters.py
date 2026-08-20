@@ -1,4 +1,5 @@
 import json
+from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
@@ -129,6 +130,34 @@ def test_permanent_http_errors_are_not_retried(
     assert raised.value.retryable is False
 
 
+def test_http_error_includes_sanitized_provider_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KEY", "secret")
+    error = HTTPError(
+        "url",
+        403,
+        "Forbidden",
+        {},
+        BytesIO(b'{"error":{"message":"model is not supported\nfor this plan"}}'),
+    )
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(error),
+    )
+    adapter = OpenAICompatibleAdapter.from_settings(
+        {"base_url": "https://provider.example", "api_key_env": "KEY"}, retries=0
+    )
+
+    with pytest.raises(AdapterProviderError) as raised:
+        adapter.complete(INVOCATION)
+
+    assert str(raised.value) == (
+        "provider request failed with HTTP 403: Forbidden: "
+        '{"error":{"message":"model is not supported for this plan"}}'
+    )
+
+
 def test_transient_http_error_uses_capped_backoff(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -251,3 +280,36 @@ def test_adapter_rejects_invalid_response(
 
     with pytest.raises(AdapterResponseError):
         adapter.complete(INVOCATION)
+
+
+def test_adapter_explains_reasoning_only_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("KEY", "secret")
+    monkeypatch.setattr(
+        "round_table.adapters.urlopen",
+        lambda *args, **kwargs: FakeResponse(
+            {
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {
+                            "content": None,
+                            "reasoning_content": "unfinished reasoning",
+                        },
+                    }
+                ]
+            }
+        ),
+    )
+    adapter = OpenAICompatibleAdapter.from_settings(
+        {"base_url": "https://provider.example", "api_key_env": "KEY"}, retries=0
+    )
+
+    with pytest.raises(AdapterResponseError) as raised:
+        adapter.complete(INVOCATION)
+
+    assert str(raised.value) == (
+        "provider response contains reasoning but no message content "
+        "(finish_reason: length)"
+    )

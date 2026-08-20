@@ -29,6 +29,12 @@ export NVIDIA_API_KEY="your-provider-key"
 .venv/bin/round-table review --config examples/providers/nvidia-stepfun.yaml --request examples/audit/request.json
 ```
 
+The included NVIDIA fixture uses one endpoint with separate allowed models for
+the roles: `minimaxai/minimax-m3` for extraction and
+`z-ai/glm-5.2` for review and synthesis. NVIDIA model availability and quota
+can change independently of this package; use the fixture's exact model IDs
+and inspect the generated diagnostic artifact when a provider call fails.
+
 The command writes `.round-table/results/RUN-AUDIT-001.md` and, when
 `retain_json` is enabled, `.round-table/results/RUN-AUDIT-001.json`.
 

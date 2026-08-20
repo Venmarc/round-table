@@ -7,21 +7,21 @@ adapter:
 profiles:
   extractor:
     prompt: detail-hawk
-    model: stepfun-ai/step-3.7-flash
+    model: minimaxai/minimax-m3
     required: true
   reviewers:
     - prompt: consistency-auditor
-      model: stepfun-ai/step-3.7-flash
+      model: z-ai/glm-5.2
       required: true
     - prompt: edge-case-devil
-      model: stepfun-ai/step-3.7-flash
+      model: minimaxai/minimax-m3
       required: true
   synthesizer:
     prompt: synthesizer
-    model: stepfun-ai/step-3.7-flash
+    model: z-ai/glm-5.2
     required: true
 execution:
-  timeout_seconds: 120
+  timeout_seconds: 140
   retries: 1
   concurrency: 3
   strict: true
