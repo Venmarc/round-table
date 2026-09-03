@@ -2,23 +2,32 @@ import json
 
 from round_table.adapters import AdapterProviderError, AdapterTimeoutError
 from round_table.pipeline import run_review
-from tests.fakes import ScriptedAdapter
+from tests.fakes import ScriptedAdapter, scripted_executor
 
 
 def config() -> dict:
     def profile(prompt: str, required: bool) -> dict:
         return {
             "prompt": prompt,
-            "model": "model",
+            "policy": "default",
             "required": required,
             "generation": {"temperature": 0},
         }
 
     return {
-        "protocol_version": "1.0",
-        "adapter": {
-            "type": "openai-compatible",
-            "settings": {"base_url": "https://provider.example", "api_key_env": "KEY"},
+        "protocol_version": "1.1",
+        "providers": {
+            "provider": {
+                "type": "openai-compatible",
+                "settings": {
+                    "base_url": "https://provider.example",
+                    "api_key_env": "KEY",
+                    "max_concurrency": 4,
+                },
+            }
+        },
+        "policies": {
+            "default": {"routes": [{"provider": "provider", "model": "model"}]}
         },
         "profiles": {
             "extractor": profile("detail-hawk", True),
@@ -95,21 +104,23 @@ def findings(profile, finding_id="FND-001"):
 
 
 def complete_adapter() -> ScriptedAdapter:
-    return ScriptedAdapter(
-        {
-            "detail-hawk": json.dumps(REQUIREMENTS),
-            "consistency-auditor": json.dumps(findings("consistency-auditor")),
-            "edge-case-devil": json.dumps(findings("edge-case-devil")),
-            "synthesizer": json.dumps(
-                {
-                    "protocol_version": "1.0",
-                    "request_id": "RUN-001",
-                    "summary": "Fix it.",
-                    "finding_order": ["FND-001", "FND-002"],
-                    "groups": [],
-                }
-            ),
-        }
+    return scripted_executor(
+        ScriptedAdapter(
+            {
+                "detail-hawk": json.dumps(REQUIREMENTS),
+                "consistency-auditor": json.dumps(findings("consistency-auditor")),
+                "edge-case-devil": json.dumps(findings("edge-case-devil")),
+                "synthesizer": json.dumps(
+                    {
+                        "protocol_version": "1.0",
+                        "request_id": "RUN-001",
+                        "summary": "Fix it.",
+                        "finding_order": ["FND-001", "FND-002"],
+                        "groups": [],
+                    }
+                ),
+            }
+        )
     )
 
 
@@ -130,7 +141,8 @@ def test_run_review_merges_reviewers_deterministically():
             ),
         }
     )
-    outcome = run_review(config(), request(), adapter)
+    executor = scripted_executor(adapter)
+    outcome = run_review(config(), request(), executor)
     assert adapter.invocations[0].profile == "detail-hawk"
     assert {call.profile for call in adapter.invocations[1:3]} == {
         "consistency-auditor",
@@ -160,11 +172,11 @@ def test_run_review_emits_phase_progress() -> None:
 def test_invalid_output_failure_contains_model_and_validation_errors() -> None:
     adapter = ScriptedAdapter({"detail-hawk": ["{}", "{}"]})
 
-    outcome = run_review(config(), request(), adapter)
+    outcome = run_review(config(), request(), scripted_executor(adapter))
 
     failure = outcome.result["role_failures"][0]
     assert failure["phase"] == "extract"
-    assert failure["model"] == "model"
+    assert failure["model"] == "model-id"
     assert failure["attempt"] == 2
     assert failure["validation_errors"]
 
@@ -178,7 +190,7 @@ def test_provider_error_is_sanitized_in_result_and_report() -> None:
         }
     )
 
-    outcome = run_review(config(), request(), adapter)
+    outcome = run_review(config(), request(), scripted_executor(adapter))
 
     message = outcome.result["role_failures"][0]["message"]
     assert message == "provider failed Authorization: secret "
@@ -188,14 +200,14 @@ def test_provider_error_is_sanitized_in_result_and_report() -> None:
 
 def test_missing_plan_short_circuits_model_calls():
     adapter = ScriptedAdapter({})
-    outcome = run_review(config(), request("plan_review"), adapter)
+    outcome = run_review(config(), request("plan_review"), scripted_executor(adapter))
     assert outcome.result["status"] == "insufficient_context"
     assert not adapter.invocations
 
 
 def test_extraction_failure_is_fatal():
     adapter = ScriptedAdapter({"detail-hawk": AdapterTimeoutError("late")})
-    outcome = run_review(config(), request(), adapter)
+    outcome = run_review(config(), request(), scripted_executor(adapter))
     assert outcome.result["status"] == "failed"
     assert outcome.result["role_failures"][0]["kind"] == "timeout"
     assert len(adapter.invocations) == 1
@@ -218,7 +230,7 @@ def test_optional_reviewer_failure_is_partial():
             ),
         }
     )
-    outcome = run_review(config(), request(), adapter)
+    outcome = run_review(config(), request(), scripted_executor(adapter))
     assert outcome.result["status"] == "changes_requested"
     assert outcome.result["complete"] is False
     assert "edge-case-devil" in outcome.markdown
@@ -233,7 +245,7 @@ def test_all_reviewers_failing_never_approves() -> None:
         }
     )
 
-    outcome = run_review(config(), request(), adapter)
+    outcome = run_review(config(), request(), scripted_executor(adapter))
 
     assert outcome.result["status"] == "failed"
     assert outcome.result["complete"] is False
@@ -251,4 +263,7 @@ def test_required_reviewer_failure_is_fatal_only_in_strict_mode():
             "synthesizer": "unused",
         }
     )
-    assert run_review(value, request(), adapter).result["status"] == "failed"
+    assert (
+        run_review(value, request(), scripted_executor(adapter)).result["status"]
+        == "failed"
+    )

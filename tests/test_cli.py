@@ -10,12 +10,16 @@ def write_valid_cli_inputs(tmp_path, retain_json=True):
     request = tmp_path / "request.json"
     output = tmp_path / "out"
     config.write_text(
-        f'''protocol_version: "1.0"
-adapter:
-  type: openai-compatible
-  settings: {{base_url: https://api.test/v1, api_key_env: KEY}}
+        f'''protocol_version: "1.1"
+providers:
+  provider:
+    type: openai-compatible
+    settings: {{base_url: https://api.test/v1, api_key_env: KEY, max_concurrency: 1}}
+policies:
+  default:
+    routes: [{{provider: provider, model: model}}]
 profiles:
-  extractor: {{prompt: detail-hawk, model: model, required: true}}
+  extractor: {{prompt: detail-hawk, policy: default, required: true}}
   reviewers: []
   synthesizer: null
 execution: {{timeout_seconds: 30, retries: 0, concurrency: 1, strict: false}}
@@ -188,9 +192,7 @@ def test_progress_and_errors_are_single_line_and_secret_safe(
     assert secret not in (output / "RUN-001.json").read_text()
 
 
-def test_cli_redacts_secrets_from_model_derived_json_fields(
-    tmp_path, monkeypatch
-):
+def test_cli_redacts_secrets_from_model_derived_json_fields(tmp_path, monkeypatch):
     config, request, output = write_valid_cli_inputs(tmp_path)
     secret = "model-echoed-secret"
     monkeypatch.setenv("KEY", secret)

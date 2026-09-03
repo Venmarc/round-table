@@ -17,6 +17,7 @@ from .adapters import (
 from .config import ConfigLoadError, load_config, validate_runtime_config
 from .pipeline import run_review
 from .profiles import ProfileLoadError, load_profile
+from .routing import RouteExecutor
 from .validation import ProtocolValidationError, validate_artifact
 
 _PLACEHOLDERS = {
@@ -38,8 +39,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         config = load_config(args.config)
         request = _load_request(args.request)
         _preflight(config, request)
-        api_key_env = config["adapter"]["settings"]["api_key_env"]
-        secrets = [os.environ[api_key_env]]
+        secrets = [
+            os.environ[provider["settings"]["api_key_env"]]
+            for provider in config["providers"].values()
+        ]
 
         def print_progress(event: ProgressEvent) -> None:
             detail = _safe_text(event.detail, secrets)
@@ -50,12 +53,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                 file=sys.stderr,
             )
 
-        adapter = OpenAICompatibleAdapter.from_settings(
-            config["adapter"]["settings"],
-            retries=config["execution"]["retries"],
-            progress=print_progress,
+        adapters = {
+            name: OpenAICompatibleAdapter.from_settings(
+                provider["settings"],
+                retries=config["execution"]["retries"],
+                progress=print_progress,
+            )
+            for name, provider in config["providers"].items()
+        }
+        executor = RouteExecutor(
+            adapters,
+            config["policies"],
+            {
+                name: provider["settings"]["max_concurrency"]
+                for name, provider in config["providers"].items()
+            },
         )
-        outcome = run_review(config, request, adapter, progress=print_progress)
+        outcome = run_review(config, request, executor, progress=print_progress)
         result = _redact_value(outcome.result, secrets)
         markdown = _safe_artifact(outcome.markdown, secrets)
         paths = _write_outputs(config, result, markdown)
@@ -94,29 +108,33 @@ def _load_request(path: str) -> dict[str, Any]:
 
 def _preflight(config: dict[str, Any], request: dict[str, Any]) -> None:
     del request
-    if config["adapter"]["type"] != "openai-compatible":
-        raise ConfigLoadError("unsupported adapter type")
     validate_runtime_config(config)
-    settings = config["adapter"]["settings"]
-    base_url = settings.get("base_url")
-    api_key_env = settings.get("api_key_env")
-    if not isinstance(base_url, str) or not isinstance(api_key_env, str):
-        raise ConfigLoadError("adapter settings require base_url and api_key_env")
-    parsed = urlparse(base_url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ConfigLoadError("adapter base_url must be an HTTP(S) URL")
-    values = [base_url, api_key_env]
+    values = []
+    for name, provider in config["providers"].items():
+        settings = provider["settings"]
+        base_url = settings.get("base_url")
+        api_key_env = settings.get("api_key_env")
+        parsed = urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ConfigLoadError(f"provider {name} base_url must be an HTTP(S) URL")
+        values.extend([base_url, api_key_env])
     profiles = [config["profiles"]["extractor"], *config["profiles"]["reviewers"]]
     synthesizer = config["profiles"].get("synthesizer")
     if synthesizer:
         profiles.append(synthesizer)
-    values.extend(str(profile["model"]) for profile in profiles)
+    values.extend(
+        route["model"]
+        for policy in config["policies"].values()
+        for route in policy["routes"]
+    )
     if any(placeholder in value for placeholder in _PLACEHOLDERS for value in values):
         raise ConfigLoadError("configuration contains an example placeholder")
-    if not os.environ.get(api_key_env):
-        raise AdapterConfigurationError(
-            f"environment variable {api_key_env} is not set"
-        )
+    for name, provider in config["providers"].items():
+        api_key_env = provider["settings"]["api_key_env"]
+        if not os.environ.get(api_key_env):
+            raise AdapterConfigurationError(
+                f"provider {name}: environment variable {api_key_env} is not set"
+            )
     expected_phases = ["extract"] + ["review"] * len(config["profiles"]["reviewers"])
     if synthesizer:
         expected_phases.append("synthesize")

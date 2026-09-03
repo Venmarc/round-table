@@ -8,7 +8,6 @@ from .adapters import (
     AdapterProviderError,
     AdapterResponseError,
     AdapterTimeoutError,
-    ModelAdapter,
     ProgressCallback,
     ProgressEvent,
 )
@@ -16,6 +15,7 @@ from .invocation import InvalidModelOutput, invoke_profile
 from .policy import decide_status
 from .profiles import ProfileLoadError
 from .rendering import render_report
+from .routing import RouteExecutor, RoutesExhausted
 from .semantics import SemanticValidationError
 from .validation import validate_artifact
 
@@ -30,7 +30,7 @@ class RunOutcome:
 def run_review(
     config: Mapping[str, object],
     request: Mapping[str, object],
-    adapter: ModelAdapter,
+    executor: RouteExecutor,
     progress: ProgressCallback | None = None,
 ) -> RunOutcome:
     validate_artifact("config", config)
@@ -56,11 +56,11 @@ def run_review(
         profile: Mapping[str, object], payload: Mapping[str, object]
     ) -> dict[str, Any]:
         name = str(profile["prompt"])
-        model = str(profile["model"])
+        model = str(profile.get("policy", "policy"))
         _emit(progress, "profile_started", name, model, "profile invocation started")
         try:
             value = invoke_profile(
-                adapter,
+                executor,
                 profile,
                 payload,
                 config["execution"]["timeout_seconds"],
@@ -72,7 +72,7 @@ def run_review(
         _emit(
             progress, "profile_completed", name, model, "profile invocation completed"
         )
-        return value
+        return value.value
 
     try:
         requirements = call_profile(
@@ -106,12 +106,10 @@ def run_review(
             )
 
     def call(profile: Mapping[str, object]) -> dict[str, Any]:
-        return call_profile(
-            profile, {"request": request, "requirements": requirements}
-        )
+        return call_profile(profile, {"request": request, "requirements": requirements})
 
-    with ThreadPoolExecutor(max_workers=config["execution"]["concurrency"]) as executor:
-        futures = [executor.submit(call, profile) for profile in reviewers]
+    with ThreadPoolExecutor(max_workers=config["execution"]["concurrency"]) as pool:
+        futures = [pool.submit(call, profile) for profile in reviewers]
         for profile, future in zip(reviewers, futures, strict=True):
             try:
                 envelopes.append(future.result())
@@ -164,6 +162,10 @@ def _failure(
         "invalid_output"
         if isinstance(error, InvalidModelOutput)
         else "timeout"
+        if isinstance(error, RoutesExhausted) and error.attempts[-1].kind == "timeout"
+        else "provider_error"
+        if isinstance(error, RoutesExhausted)
+        else "timeout"
         if isinstance(error, AdapterTimeoutError)
         else "provider_error"
         if isinstance(error, AdapterProviderError | AdapterResponseError)
@@ -172,17 +174,32 @@ def _failure(
     failure: dict[str, object] = {
         "profile": profile["prompt"],
         "phase": getattr(error, "phase", phase),
-        "model": getattr(error, "model", profile.get("model")),
         "kind": kind,
         "message": _safe_diagnostic(str(error)),
         "required": profile["required"],
     }
+    model = getattr(error, "model", None)
+    if model is not None:
+        failure["model"] = model
     attempt = getattr(error, "attempt", None)
     if attempt is not None:
         failure["attempt"] = attempt
     errors = getattr(error, "validation_errors", None)
     if errors is not None:
         failure["validation_errors"] = errors
+    attempts = getattr(error, "attempts", None)
+    if attempts is not None:
+        failure["route_attempts"] = [
+            {
+                "provider": item.provider,
+                "model": item.model,
+                "route_index": item.index,
+                "kind": item.kind,
+                "message": item.message,
+                **({"status": item.status} if item.status is not None else {}),
+            }
+            for item in attempts
+        ]
     return failure
 
 

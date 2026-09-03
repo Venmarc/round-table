@@ -10,8 +10,8 @@ from round_table.validation import ProtocolValidationError
 def test_loads_example_configuration() -> None:
     config = load_config(Path("round-table.example.yaml"))
 
-    assert config["protocol_version"] == "1.0"
-    assert config["adapter"]["type"] == "openai-compatible"
+    assert config["protocol_version"] == "1.1"
+    assert config["providers"]["primary"]["type"] == "openai-compatible"
     assert config["profiles"]["extractor"]["required"] is True
 
 

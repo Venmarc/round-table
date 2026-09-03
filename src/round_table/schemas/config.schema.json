@@ -1,41 +1,35 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://round-table.dev/schemas/config/1.0",
+  "$id": "https://round-table.dev/schemas/config/1.1",
   "type": "object",
   "required": [
     "protocol_version",
-    "adapter",
+    "providers",
+    "policies",
     "profiles",
     "execution",
     "policy",
     "output"
   ],
   "properties": {
-    "protocol_version": {"const": "1.0"},
-    "adapter": {
-      "type": "object",
-      "required": ["type", "settings"],
-      "properties": {
-        "type": {"type": "string", "minLength": 1},
-        "settings": {"type": "object"}
-      },
-      "additionalProperties": false
+    "protocol_version": {"const": "1.1"},
+    "providers": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"minLength": 1},
+      "additionalProperties": {"$ref": "#/$defs/provider"}
+    },
+    "policies": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"minLength": 1},
+      "additionalProperties": {"$ref": "#/$defs/policy"}
     },
     "profiles": {
       "type": "object",
       "required": ["extractor", "reviewers"],
       "properties": {
         "extractor": {"$ref": "#/$defs/profile"},
-        "reviewers": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/profile"}
-        },
-        "synthesizer": {
-          "oneOf": [
-            {"$ref": "#/$defs/profile"},
-            {"type": "null"}
-          ]
-        }
+        "reviewers": {"type": "array", "items": {"$ref": "#/$defs/profile"}},
+        "synthesizer": {"oneOf": [{"$ref": "#/$defs/profile"}, {"type": "null"}]}
       },
       "additionalProperties": false
     },
@@ -74,14 +68,43 @@
   "$defs": {
     "profile": {
       "type": "object",
-      "required": ["prompt", "model", "required"],
+      "required": ["prompt", "policy", "required"],
       "properties": {
         "prompt": {"type": "string", "minLength": 1},
-        "model": {"type": "string", "minLength": 1},
+        "policy": {"type": "string", "minLength": 1},
         "required": {"type": "boolean"},
         "generation": {"type": "object"}
       },
       "additionalProperties": false
+    },
+    "provider": {
+      "type": "object", "required": ["type", "settings"],
+      "properties": {
+        "type": {"const": "openai-compatible"},
+        "settings": {
+          "type": "object", "required": ["base_url", "api_key_env", "max_concurrency"],
+          "properties": {
+            "base_url": {"type": "string", "minLength": 1},
+            "api_key_env": {"type": "string", "minLength": 1},
+            "max_concurrency": {"type": "integer", "minimum": 1}
+          }, "additionalProperties": false
+        }
+      }, "additionalProperties": false
+    },
+    "policy": {
+      "type": "object", "required": ["routes"],
+      "properties": {
+        "routes": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "required": ["provider", "model"],
+            "properties": {
+              "provider": {"type": "string", "minLength": 1},
+              "model": {"type": "string", "minLength": 1}
+            }, "additionalProperties": false
+          }
+        }
+      }, "additionalProperties": false
     }
   }
 }

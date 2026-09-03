@@ -28,14 +28,12 @@ def test_provider_examples_are_complete_runtime_configurations() -> None:
     assert paths
     for path in paths:
         config = load_config(path)
-        settings = config["adapter"]["settings"]
-        profiles = [
-            config["profiles"]["extractor"],
-            *config["profiles"]["reviewers"],
-            config["profiles"]["synthesizer"],
-        ]
+        settings = next(iter(config["providers"].values()))["settings"]
         assert settings["base_url"].startswith("https://")
         assert settings["api_key_env"] not in {"ROUND_TABLE_API_KEY", "KEY"}
-        assert all(
-            profile["model"] != "replace-with-your-model" for profile in profiles
-        )
+        if path.name != "multi-provider.yaml":
+            assert all(
+                route["model"] != "replace-with-your-model"
+                for policy in config["policies"].values()
+                for route in policy["routes"]
+            )

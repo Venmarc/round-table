@@ -1,26 +1,41 @@
-protocol_version: "1.0"
-adapter:
-  type: openai-compatible
-  settings:
-    base_url: https://provider.example/v1
-    api_key_env: ROUND_TABLE_API_KEY
+protocol_version: "1.1"
+providers:
+  primary:
+    type: openai-compatible
+    settings:
+      base_url: https://provider.example/v1
+      api_key_env: ROUND_TABLE_API_KEY
+      max_concurrency: 2
+  fallback:
+    type: openai-compatible
+    settings:
+      base_url: https://backup.example/v1
+      api_key_env: ROUND_TABLE_FALLBACK_API_KEY
+      max_concurrency: 1
+policies:
+  default:
+    routes:
+      - provider: primary
+        model: replace-with-your-model
+      - provider: fallback
+        model: replace-with-your-fallback-model
 profiles:
   extractor:
     prompt: detail-hawk
-    model: replace-with-your-model
+    policy: default
     required: true
     generation:
       temperature: 0
   reviewers:
     - prompt: consistency-auditor
-      model: replace-with-your-model
+      policy: default
       required: false
     - prompt: edge-case-devil
-      model: replace-with-your-model
+      policy: default
       required: false
   synthesizer:
     prompt: synthesizer
-    model: replace-with-your-model
+    policy: default
     required: false
 execution:
   timeout_seconds: 120

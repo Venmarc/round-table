@@ -12,9 +12,7 @@ _STATUS = {
 
 def _safe_diagnostic(value: object) -> str:
     return "".join(
-        " "
-        if category(character) == "Cc" and character != "\t"
-        else character
+        " " if category(character) == "Cc" and character != "\t" else character
         for character in str(value)
     )
 
@@ -85,6 +83,15 @@ def render_report(
                 f"- {label} ({requirement}, {_safe_diagnostic(failure['kind'])}): "
                 f"{_safe_diagnostic(failure['message'])}"
             )
+            for attempt in failure.get("route_attempts", []):
+                status = f", HTTP {attempt['status']}" if attempt.get("status") else ""
+                lines.append(
+                    f"  - Route {attempt['route_index']}: "
+                    f"{_safe_diagnostic(attempt['provider'])}/"
+                    f"{_safe_diagnostic(attempt['model'])} "
+                    f"({_safe_diagnostic(attempt['kind'])}{status}): "
+                    f"{_safe_diagnostic(attempt['message'])}"
+                )
         lines.append("")
     if result["omitted_sources"]:
         lines += ["## Omitted Sources"]

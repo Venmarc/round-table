@@ -1,4 +1,5 @@
 from round_table.adapters import ProfileInvocation
+from round_table.routing import RouteExecutor
 
 
 class ScriptedAdapter:
@@ -17,3 +18,11 @@ class ScriptedAdapter:
         if isinstance(value, Exception):
             raise value
         return value
+
+
+def scripted_executor(adapter: ScriptedAdapter) -> RouteExecutor:
+    return RouteExecutor(
+        {"provider": adapter},
+        {"default": {"routes": [{"provider": "provider", "model": "model-id"}]}},
+        {"provider": 4},
+    )

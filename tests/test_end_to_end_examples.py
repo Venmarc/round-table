@@ -7,7 +7,7 @@ from round_table.cli import main
 from round_table.config import load_config
 from round_table.pipeline import RunOutcome, run_review
 from round_table.validation import validate_artifact
-from tests.fakes import ScriptedAdapter
+from tests.fakes import ScriptedAdapter, scripted_executor
 
 
 @pytest.mark.parametrize("name", ["code-review", "event-plan"])
@@ -23,7 +23,9 @@ def test_example_runs(name: str) -> None:
         "synthesizer": (root / "responses/synthesis.json").read_text(),
     }
     outcome = run_review(
-        load_config(root / "config.yaml"), request, ScriptedAdapter(scripts)
+        load_config(root / "config.yaml"),
+        request,
+        scripted_executor(ScriptedAdapter(scripts)),
     )
     validate_artifact("result", outcome.result)
     assert outcome.result["complete"] is True
@@ -39,9 +41,9 @@ def test_provider_fixture_passes_cli_preflight_and_writes_outputs(
     config["output"]["directory"] = str(tmp_path / "results")
     config_path = tmp_path / "provider.yaml"
     config_path.write_text(
-        Path("examples/providers/nvidia-stepfun.yaml").read_text().replace(
-            ".round-table/results", str(tmp_path / "results")
-        )
+        Path("examples/providers/nvidia-stepfun.yaml")
+        .read_text()
+        .replace(".round-table/results", str(tmp_path / "results"))
     )
     monkeypatch.setenv("NVIDIA_API_KEY", "test-secret")
     monkeypatch.setattr(

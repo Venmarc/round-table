@@ -78,6 +78,22 @@
             "additionalProperties": false
           }
         },
+        "route_attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["provider", "model", "route_index", "kind", "message"],
+            "properties": {
+              "provider": {"type": "string", "minLength": 1},
+              "model": {"type": "string", "minLength": 1},
+              "route_index": {"type": "integer", "minimum": 0},
+              "kind": {"enum": ["timeout", "provider_error"]},
+              "message": {"type": "string", "minLength": 1},
+              "status": {"type": "integer", "minimum": 100, "maximum": 599}
+            },
+            "additionalProperties": false
+          }
+        },
         "required": {"type": "boolean"}
       },
       "additionalProperties": false

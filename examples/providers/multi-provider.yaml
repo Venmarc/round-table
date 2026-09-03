@@ -1,0 +1,22 @@
+protocol_version: "1.1"
+providers:
+  primary:
+    type: openai-compatible
+    settings: {base_url: https://provider.example/v1, api_key_env: PRIMARY_API_KEY, max_concurrency: 2}
+  fallback:
+    type: openai-compatible
+    settings: {base_url: https://fallback.example/v1, api_key_env: FALLBACK_API_KEY, max_concurrency: 1}
+policies:
+  reliable:
+    routes:
+      - {provider: primary, model: replace-with-your-model}
+      - {provider: fallback, model: replace-with-your-fallback-model}
+profiles:
+  extractor: {prompt: detail-hawk, policy: reliable, required: true}
+  reviewers:
+    - {prompt: consistency-auditor, policy: reliable, required: true}
+    - {prompt: edge-case-devil, policy: reliable, required: true}
+  synthesizer: {prompt: synthesizer, policy: reliable, required: true}
+execution: {timeout_seconds: 120, retries: 1, concurrency: 3, strict: true}
+policy: {changes_requested_at: high}
+output: {directory: .round-table/results, retain_json: true}

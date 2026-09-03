@@ -1,32 +1,22 @@
-protocol_version: "1.0"
-adapter:
-  type: openai-compatible
-  settings:
-    base_url: https://integrate.api.nvidia.com/v1
-    api_key_env: NVIDIA_API_KEY
+protocol_version: "1.1"
+providers:
+  nvidia:
+    type: openai-compatible
+    settings:
+      base_url: https://integrate.api.nvidia.com/v1
+      api_key_env: NVIDIA_API_KEY
+      max_concurrency: 3
+policies:
+  minimax:
+    routes: [{provider: nvidia, model: minimaxai/minimax-m3}]
+  glm:
+    routes: [{provider: nvidia, model: z-ai/glm-5.2}]
 profiles:
-  extractor:
-    prompt: detail-hawk
-    model: minimaxai/minimax-m3
-    required: true
+  extractor: {prompt: detail-hawk, policy: minimax, required: true}
   reviewers:
-    - prompt: consistency-auditor
-      model: z-ai/glm-5.2
-      required: true
-    - prompt: edge-case-devil
-      model: minimaxai/minimax-m3
-      required: true
-  synthesizer:
-    prompt: synthesizer
-    model: z-ai/glm-5.2
-    required: true
-execution:
-  timeout_seconds: 140
-  retries: 1
-  concurrency: 3
-  strict: true
-policy:
-  changes_requested_at: high
-output:
-  directory: .round-table/results
-  retain_json: true
+    - {prompt: consistency-auditor, policy: glm, required: true}
+    - {prompt: edge-case-devil, policy: minimax, required: true}
+  synthesizer: {prompt: synthesizer, policy: glm, required: true}
+execution: {timeout_seconds: 140, retries: 1, concurrency: 3, strict: true}
+policy: {changes_requested_at: high}
+output: {directory: .round-table/results, retain_json: true}
