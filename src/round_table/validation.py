@@ -25,13 +25,28 @@ def load_schema(schema_name: str) -> dict[str, Any]:
     return json.loads(resource.read_text(encoding="utf-8"))
 
 
-def validate_artifact(schema_name: str, value: object) -> None:
+def validation_errors(schema_name: str, value: object) -> list[dict[str, str]]:
+    """Return stable JSON paths and messages for schema violations."""
     schema = load_schema(schema_name)
     validator = Draft202012Validator(schema)
-    errors = sorted(validator.iter_errors(value), key=lambda error: list(error.path))
+    errors = sorted(
+        validator.iter_errors(value),
+        key=lambda error: ([str(part) for part in error.path], error.message),
+    )
+    return [
+        {
+            "path": "/".join(map(str, error.path)) or "<root>",
+            "message": error.message,
+        }
+        for error in errors
+    ]
+
+
+def validate_artifact(schema_name: str, value: object) -> None:
+    errors = validation_errors(schema_name, value)
     if errors:
         details = "; ".join(
-            f"{'/'.join(map(str, error.path)) or '<root>'}: {error.message}"
+            f"{error['path']}: {error['message']}"
             for error in errors
         )
         raise ProtocolValidationError(details)

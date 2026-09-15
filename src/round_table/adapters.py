@@ -1,7 +1,9 @@
 import json
+import math
 import os
-from collections.abc import Mapping
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -16,11 +18,33 @@ class AdapterTimeoutError(RuntimeError):
 
 
 class AdapterProviderError(RuntimeError):
-    pass
+    def __init__(
+        self, detail: str, status: int | None = None, retryable: bool = False
+    ) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.retryable = retryable
+        self.detail = detail
 
 
 class AdapterResponseError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class ProgressEvent:
+    kind: str
+    profile: str
+    model: str
+    detail: str
+
+
+ProgressCallback = Callable[[ProgressEvent], None]
+Sleep = Callable[[float], None]
+
+_PERMANENT_STATUSES = {400, 401, 403, 404, 410, 422}
+_TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
+_MAX_BACKOFF = 8
 
 
 @dataclass(frozen=True)
@@ -41,10 +65,16 @@ class OpenAICompatibleAdapter:
     base_url: str
     api_key_env: str
     retries: int
+    sleep: Sleep = field(default=time.sleep, repr=False, compare=False)
+    progress: ProgressCallback | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_settings(
-        cls, settings: Mapping[str, object], retries: int
+        cls,
+        settings: Mapping[str, object],
+        retries: int,
+        sleep: Sleep | None = None,
+        progress: ProgressCallback | None = None,
     ) -> "OpenAICompatibleAdapter":
         base_url = settings.get("base_url")
         api_key_env = settings.get("api_key_env")
@@ -54,7 +84,9 @@ class OpenAICompatibleAdapter:
             raise AdapterConfigurationError("adapter settings require api_key_env")
         if retries < 0:
             raise AdapterConfigurationError("retries must not be negative")
-        return cls(base_url.rstrip("/"), api_key_env, retries)
+        return cls(
+            base_url.rstrip("/"), api_key_env, retries, sleep or time.sleep, progress
+        )
 
     def complete(self, invocation: ProfileInvocation) -> str:
         api_key = os.environ.get(self.api_key_env)
@@ -84,10 +116,68 @@ class OpenAICompatibleAdapter:
             except TimeoutError as error:
                 if attempt == self.retries:
                     raise AdapterTimeoutError("provider request timed out") from error
-            except (HTTPError, URLError) as error:
+                self._retry(invocation, attempt, None)
+            except HTTPError as error:
+                status = error.code
+                retryable = status in _TRANSIENT_STATUSES
+                detail = _http_error_detail(error)
+                if not retryable or attempt == self.retries:
+                    raise AdapterProviderError(
+                        detail, status=status, retryable=retryable
+                    ) from error
+                self._retry(invocation, attempt, _retry_after(error))
+            except URLError as error:
                 if attempt == self.retries:
-                    raise AdapterProviderError("provider request failed") from error
+                    raise AdapterProviderError(
+                        "provider network request failed", retryable=True
+                    ) from error
+                self._retry(invocation, attempt, None)
         raise AssertionError("unreachable")
+
+    def _retry(
+        self,
+        invocation: ProfileInvocation,
+        attempt: int,
+        retry_after: float | None,
+    ) -> None:
+        requested_delay = retry_after if retry_after is not None else 2**attempt
+        delay = min(requested_delay, _MAX_BACKOFF)
+        if self.progress:
+            self.progress(
+                ProgressEvent(
+                    "retry_scheduled",
+                    invocation.profile,
+                    invocation.model,
+                    f"retry {attempt + 1} in {delay:g} seconds",
+                )
+            )
+        self.sleep(delay)
+
+
+def _safe_text(value: object, limit: int = 500) -> str:
+    text = "".join(
+        " " if character in "\r\n" or ord(character) < 32 else character
+        for character in str(value)
+    )
+    return text[:limit]
+
+
+def _http_error_detail(error: HTTPError) -> str:
+    reason = _safe_text(error.reason)
+    return f"provider request failed with HTTP {error.code}: {reason}"
+
+
+def _retry_after(error: HTTPError) -> float | None:
+    value = error.headers.get("Retry-After") if error.headers else None
+    if value is None:
+        return None
+    try:
+        delay = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(delay):
+        return None
+    return max(0, delay)
 
 
 def _response_text(value: object) -> str:

@@ -28,6 +28,29 @@ fields in protocol artifacts.
 - `plan_review` requires at least one `plan` source.
 - `audit` requires at least one `evidence` source.
 
+## Task Briefings
+
+Hosts may add an optional `task_briefings` object to a request. Keys are profile
+names and values are task-specific guidance for those profiles:
+
+```json
+{
+  "task_briefings": {
+    "consistency-auditor": "Compare the plan with the brief line by line.",
+    "edge-case-devil": "Probe rollback, recovery, and hidden assumptions."
+  }
+}
+```
+
+An omitted profile key uses a deterministic fallback built from request metadata,
+source labels and kinds, the canonical requirement count, and the active role.
+Task briefings may direct attention but are not evidence. Workspace material must
+be included as an identified request source before it can support a finding.
+
+Results may include `briefing_provenance`, which records only each invoked
+profile and whether its briefing source was `host` or `fallback`. Full briefing
+text is not retained in the result.
+
 ## Semantic Invariants
 
 JSON Schema validates individual artifact shapes but does not enforce every

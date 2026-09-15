@@ -36,6 +36,7 @@ packages = ["src/round_table"]
 "src/round_table/schemas/result.schema.json" = "round_table/schemas/result.schema.json"
 "src/round_table/schemas/synthesis.schema.json" = "round_table/schemas/synthesis.schema.json"
 "src/round_table/profiles/manifest.json" = "round_table/profiles/manifest.json"
+"src/round_table/profiles/examples.json" = "round_table/profiles/examples.json"
 "src/round_table/profiles/detail-hawk.md" = "round_table/profiles/detail-hawk.md"
 "src/round_table/profiles/consistency-auditor.md" = "round_table/profiles/consistency-auditor.md"
 "src/round_table/profiles/edge-case-devil.md" = "round_table/profiles/edge-case-devil.md"

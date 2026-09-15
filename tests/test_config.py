@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from round_table import config as config_module
 from round_table.config import ConfigLoadError, load_config
 from round_table.validation import ProtocolValidationError
 
@@ -28,3 +29,11 @@ def test_rejects_non_mapping_yaml(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigLoadError, match="mapping"):
         load_config(path)
+
+
+def test_runtime_config_rejects_unknown_generation_transport_keys() -> None:
+    config = load_config(Path("round-table.example.yaml"))
+    config["profiles"]["extractor"]["generation"]["messages"] = []
+
+    with pytest.raises(ConfigLoadError, match="messages"):
+        config_module.validate_runtime_config(config)

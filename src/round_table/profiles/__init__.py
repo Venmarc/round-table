@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from importlib.resources import files
 from typing import Any
@@ -33,3 +34,17 @@ def load_profile(name: str) -> ProfileDefinition:
     except (KeyError, TypeError, ValueError, OSError, json.JSONDecodeError) as error:
         raise ProfileLoadError(f"Unable to load profile {name!r}") from error
     return profile
+
+
+def load_output_example(schema_name: str) -> dict[str, Any]:
+    package = files("round_table.profiles")
+    try:
+        examples = json.loads(
+            package.joinpath("examples.json").read_text(encoding="utf-8")
+        )
+        example: dict[str, Any] = examples[schema_name]
+    except (KeyError, TypeError, ValueError, OSError, json.JSONDecodeError) as error:
+        raise ProfileLoadError(
+            f"Unable to load output example {schema_name!r}"
+        ) from error
+    return deepcopy(example)

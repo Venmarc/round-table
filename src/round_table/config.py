@@ -20,3 +20,17 @@ def load_config(path: str | Path) -> dict[str, Any]:
         raise ConfigLoadError("Configuration root must be a mapping")
     validate_artifact("config", value)
     return value
+
+
+def validate_runtime_config(config: dict[str, Any]) -> None:
+    profiles = [config["profiles"]["extractor"], *config["profiles"]["reviewers"]]
+    synthesizer = config["profiles"].get("synthesizer")
+    if synthesizer:
+        profiles.append(synthesizer)
+    for profile in profiles:
+        forbidden = {"model", "messages"} & set(profile.get("generation", {}))
+        if forbidden:
+            keys = ", ".join(sorted(forbidden))
+            raise ConfigLoadError(
+                f"generation must not override transport keys: {keys}"
+            )

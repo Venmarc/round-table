@@ -1,6 +1,8 @@
 import pytest
 
+from round_table import profiles
 from round_table.profiles import ProfileLoadError, load_profile
+from round_table.validation import validate_artifact
 
 
 @pytest.mark.parametrize(
@@ -50,3 +52,12 @@ def test_prompts_are_runtime_neutral(forbidden: str) -> None:
 def test_rejects_unknown_profile() -> None:
     with pytest.raises(ProfileLoadError, match="unknown-profile"):
         load_profile("unknown-profile")
+
+
+@pytest.mark.parametrize("schema_name", ["requirements", "findings", "synthesis"])
+def test_packaged_output_examples_are_valid_and_independent(schema_name: str) -> None:
+    example = profiles.load_output_example(schema_name)
+    validate_artifact(schema_name, example)
+
+    example["request_id"] = "RUN-CHANGED"
+    assert profiles.load_output_example(schema_name)["request_id"] == "RUN-EXAMPLE"
